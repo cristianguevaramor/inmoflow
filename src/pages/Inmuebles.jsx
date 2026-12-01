@@ -244,12 +244,12 @@ export default function Inmuebles() {
           .slice(2, 7)}.${ext}`;
 
         const { error: upErr } = await supabase.storage
-          .from('inmuebles')
+          .from('inmuebles-media')
           .upload(path, file, { cacheControl: '3600', upsert: true });
 
         if (upErr) throw upErr;
 
-        const { data: pub } = supabase.storage.from('inmuebles').getPublicUrl(path);
+        const { data: pub } = supabase.storage.from('inmuebles-media').getPublicUrl(path);
         if (pub?.publicUrl) {
           nuevasUrls.push(pub.publicUrl);
         }
@@ -261,7 +261,7 @@ export default function Inmuebles() {
       }));
     } catch (err) {
       setErrorModal(
-        `No se pudieron subir las fotos al Storage (${err.message}). Verifica que el bucket "inmuebles" exista y tenga permisos de subida.`
+        `No se pudieron subir las fotos al Storage (${err.message}). Verifica que el bucket "inmuebles-media" exista y tenga permisos de subida.`
       );
     } finally {
       setSubiendoArchivo(false);
@@ -289,15 +289,13 @@ export default function Inmuebles() {
 
       if (upErr) throw upErr;
 
-      const { data: pub } = supabase.storage.from('inmuebles').getPublicUrl(path);
-
       setForm((prev) => ({
         ...prev,
         documentos_legales: [
           ...prev.documentos_legales,
           {
             nombre: file.name,
-            url: pub?.publicUrl || '',
+            ruta: path,
             fecha: new Date().toLocaleDateString('es-CO'),
           },
         ],
@@ -307,6 +305,30 @@ export default function Inmuebles() {
     } finally {
       setSubiendoArchivo(false);
       e.target.value = '';
+    }
+  };
+
+  const handleAbrirDocumento = async (doc) => {
+    setErrorModal('');
+    if (!doc.ruta) {
+      setErrorModal('El documento no tiene una ruta de almacenamiento válida.');
+      return;
+    }
+    const ventana = window.open('about:blank', '_blank');
+    if (!ventana) {
+      setErrorModal('Permite las ventanas emergentes para abrir el documento.');
+      return;
+    }
+    ventana.opener = null;
+    try {
+      const { data, error } = await supabase.storage
+        .from('inmuebles')
+        .createSignedUrl(doc.ruta, 60);
+      if (error) throw error;
+      ventana.location.href = data.signedUrl;
+    } catch (err) {
+      ventana.close();
+      setErrorModal(`No se pudo abrir el documento: ${err.message}`);
     }
   };
 
@@ -1128,7 +1150,13 @@ export default function Inmuebles() {
                         >
                           <div className="flex items-center gap-2">
                             <FileText className="w-4 h-4 text-blue-600" />
-                            <span className="font-semibold text-slate-800">{doc.nombre}</span>
+                            <button
+                              type="button"
+                              onClick={() => handleAbrirDocumento(doc)}
+                              className="font-semibold text-slate-800 hover:underline cursor-pointer"
+                            >
+                              {doc.nombre}
+                            </button>
                           </div>
                           <button
                             type="button"
