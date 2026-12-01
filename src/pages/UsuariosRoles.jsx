@@ -21,6 +21,7 @@ const PERMISOS_DEFAULT = {
   ver_todos_inmuebles: false,
   ver_todos_prospectos: false,
   ver_todas_comisiones: false,
+  gestionar_comisiones: false,
   exportar_fichas_roi: true,
   configurar_portal_web: false,
   gestionar_usuarios_roles: false,
@@ -320,10 +321,11 @@ export default function UsuariosRoles() {
     { clave: 'ver_dashboard_global', label: 'Dashboard & Analítica' },
     { clave: 'ver_todos_inmuebles', label: 'Inmuebles' },
     { clave: 'ver_todos_prospectos', label: 'Prospectos' },
-    { clave: 'ver_todas_comisiones', label: 'Control de Comisiones & Balances' },
+    { clave: 'ver_todas_comisiones', label: 'Consultar Comisiones & Balances' },
   ];
 
   const filasBooleanas = [
+    { clave: 'gestionar_comisiones', label: 'Gestionar comisiones (requiere consulta global)' },
     { clave: 'exportar_fichas_roi', label: 'Exportar Fichas PDF y Calculadora ROI' },
     { clave: 'configurar_portal_web', label: 'Configurar Portal Web (/p/slug)' },
     { clave: 'gestionar_usuarios_roles', label: 'Crear / Eliminar Usuarios y Roles' },
