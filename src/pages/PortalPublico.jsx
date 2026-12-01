@@ -106,12 +106,7 @@ export default function PortalPublico() {
 
       try {
         const { data: agenciaData, error: agenciaError } = await supabase
-          .from('agencias')
-          .select(
-            'id, nombre, slug, logo_url, color_primario, color_secundario, texto_banner, telefono_contacto, correo_contacto'
-          )
-          .eq('slug', slug)
-          .maybeSingle();
+          .rpc('obtener_agencia_publica', { p_slug: slug });
 
         if (!vigente) return;
         if (agenciaError) throw agenciaError;
