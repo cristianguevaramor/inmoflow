@@ -69,16 +69,16 @@ export default function ConfiguracionPortal() {
 
     try {
       const extension = archivo.name.split('.').pop();
-      const rutaArchivo = `logos/${agencia.id}-${Date.now()}.${extension}`;
+      const rutaArchivo = `${agencia.id}/logos/${Date.now()}.${extension}`;
 
       const { error: uploadError } = await supabase.storage
-        .from('inmuebles')
+        .from('inmuebles-media')
         .upload(rutaArchivo, archivo, { upsert: true });
 
       if (uploadError) throw uploadError;
 
       const { data: publicData } = supabase.storage
-        .from('inmuebles')
+        .from('inmuebles-media')
         .getPublicUrl(rutaArchivo);
 
       setForm((prev) => ({ ...prev, logo_url: publicData.publicUrl }));
