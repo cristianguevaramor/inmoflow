@@ -1,14 +1,34 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { supabase } from '../lib/supabaseClient';
 
 const AuthContext = createContext({});
+
+const ALIAS_PERMISOS = {
+  dashboard_global: 'ver_dashboard_global',
+  inmuebles_global: 'ver_todos_inmuebles',
+  prospectos_global: 'ver_todos_prospectos',
+  comisiones_global: 'ver_todas_comisiones',
+  finanzas_global: 'ver_todas_comisiones',
+};
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [perfil, setPerfil] = useState(null);
   const [loading, setLoading] = useState(true);
 
+  const usuarioActualRef = useRef(null);
+  const solicitudRef = useRef(0);
+
   const cargarPerfilCompleto = async (userId) => {
+    const solicitud = ++solicitudRef.current;
+
     try {
       const { data, error } = await supabase
         .from('perfiles')
@@ -17,18 +37,18 @@ export function AuthProvider({ children }) {
           nombre_completo,
           telefono,
           activo,
-        agencia:agencias (
-         id,
-         nombre,
-         slug,
-         logo_url,
-         color_primario,
-         color_secundario,
-         texto_banner,
-         telefono_contacto,
-         correo_contacto,
-         etapas_kanban
-       ),
+          agencia:agencias (
+            id,
+            nombre,
+            slug,
+            logo_url,
+            color_primario,
+            color_secundario,
+            texto_banner,
+            telefono_contacto,
+            correo_contacto,
+            etapas_kanban
+          ),
           rol:roles (
             id,
             nombre,
@@ -39,54 +59,133 @@ export function AuthProvider({ children }) {
         .single();
 
       if (error) throw error;
-      setPerfil(data);
+
+      if (
+        solicitud === solicitudRef.current &&
+        usuarioActualRef.current === userId
+      ) {
+        setPerfil(data);
+      }
     } catch (err) {
-      console.error('Error al cargar el perfil operativo:', err.message);
-      setPerfil(null);
+      if (
+        solicitud === solicitudRef.current &&
+        usuarioActualRef.current === userId
+      ) {
+        console.error(
+          'Error al cargar el perfil operativo:',
+          err.message
+        );
+
+        setPerfil(null);
+      }
     } finally {
-      setLoading(false);
+      if (
+        solicitud === solicitudRef.current &&
+        usuarioActualRef.current === userId
+      ) {
+        setLoading(false);
+      }
     }
   };
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setUser(session?.user ?? null);
-      if (session?.user) {
-        cargarPerfilCompleto(session.user.id);
-      } else {
-        setLoading(false);
-      }
-    });
+    let activo = true;
+    let temporizador;
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null);
-      if (session?.user) {
-        setLoading(true);
-        cargarPerfilCompleto(session.user.id);
-      } else {
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!activo) return;
+
+      const nuevoUsuario = session?.user ?? null;
+      const nuevoId = nuevoUsuario?.id ?? null;
+
+      setUser(nuevoUsuario);
+
+      if (!nuevoUsuario) {
+        clearTimeout(temporizador);
+        solicitudRef.current += 1;
+        usuarioActualRef.current = null;
+
         setPerfil(null);
         setLoading(false);
+        return;
+      }
+
+      const cambioUsuario =
+        usuarioActualRef.current !== nuevoId;
+
+      if (event === 'INITIAL_SESSION' || cambioUsuario) {
+        clearTimeout(temporizador);
+
+        solicitudRef.current += 1;
+        usuarioActualRef.current = nuevoId;
+
+        setPerfil(null);
+        setLoading(true);
+
+        temporizador = setTimeout(() => {
+          if (
+            activo &&
+            usuarioActualRef.current === nuevoId
+          ) {
+            cargarPerfilCompleto(nuevoId);
+          }
+        }, 0);
       }
     });
 
-    return () => subscription.unsubscribe();
+    return () => {
+      activo = false;
+      clearTimeout(temporizador);
+      solicitudRef.current += 1;
+      usuarioActualRef.current = null;
+      subscription.unsubscribe();
+    };
   }, []);
 
   const iniciarSesion = async (email, password) => {
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    const { data, error } =
+      await supabase.auth.signInWithPassword({
+        email,
+        password,
+      });
+
     if (error) throw error;
+
     return data;
   };
 
   const cerrarSesion = async () => {
-    await supabase.auth.signOut();
+    const { error } = await supabase.auth.signOut();
+
+    if (error) throw error;
+
+    solicitudRef.current += 1;
+    usuarioActualRef.current = null;
+
     setUser(null);
     setPerfil(null);
+    setLoading(false);
   };
 
   const tienePermiso = (clavePermiso) => {
-    if (!perfil?.activo || !perfil?.rol?.permisos) return false;
-    return Boolean(perfil.rol.permisos[clavePermiso]);
+    if (!perfil?.activo || !perfil?.rol?.permisos) {
+      return false;
+    }
+
+    const claveOficial =
+      ALIAS_PERMISOS[clavePermiso] || clavePermiso;
+
+    return perfil.rol.permisos[claveOficial] === true;
+  };
+
+  const recargarPerfil = async () => {
+    const userId = usuarioActualRef.current;
+
+    if (userId) {
+      await cargarPerfilCompleto(userId);
+    }
   };
 
   return (
@@ -100,7 +199,7 @@ export function AuthProvider({ children }) {
         iniciarSesion,
         cerrarSesion,
         tienePermiso,
-        recargarPerfil: () => user && cargarPerfilCompleto(user.id),
+        recargarPerfil,
       }}
     >
       {children}

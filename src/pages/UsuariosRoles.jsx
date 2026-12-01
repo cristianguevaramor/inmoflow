@@ -17,9 +17,10 @@ import { supabase } from '../lib/supabaseClient';
 import { useAuth } from '../context/AuthContext';
 
 const PERMISOS_DEFAULT = {
-  dashboard_global: false,
-  inmuebles_global: false,
-  comisiones_global: false,
+  ver_dashboard_global: false,
+  ver_todos_inmuebles: false,
+  ver_todos_prospectos: false,
+  ver_todas_comisiones: false,
   exportar_fichas_roi: true,
   configurar_portal_web: false,
   gestionar_usuarios_roles: false,
@@ -316,9 +317,10 @@ export default function UsuariosRoles() {
   };
 
   const filasAlcance = [
-    { clave: 'dashboard_global', label: 'Dashboard & Analítica' },
-    { clave: 'inmuebles_global', label: 'Inmuebles' },
-    { clave: 'comisiones_global', label: 'Control de Comisiones & Balances' },
+    { clave: 'ver_dashboard_global', label: 'Dashboard & Analítica' },
+    { clave: 'ver_todos_inmuebles', label: 'Inmuebles' },
+    { clave: 'ver_todos_prospectos', label: 'Prospectos' },
+    { clave: 'ver_todas_comisiones', label: 'Control de Comisiones & Balances' },
   ];
 
   const filasBooleanas = [
