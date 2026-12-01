@@ -3,6 +3,27 @@ import { useParams, Link } from 'react-router-dom';
 import { Building2, Phone, Mail, MapPin, Loader2, ArrowRight } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 
+function FotoInmueble({ fotos, titulo }) {
+  const url = Array.isArray(fotos) && typeof fotos[0] === 'string' ? fotos[0] : '';
+  const [urlFallida, setUrlFallida] = useState(null);
+
+  return (
+    <div className="h-44 bg-slate-200 flex items-center justify-center text-slate-400 overflow-hidden">
+      {url && urlFallida !== url ? (
+        <img
+          src={url}
+          alt={titulo || 'Fotografía del inmueble'}
+          className="w-full h-full object-cover"
+          loading="lazy"
+          onError={() => setUrlFallida(url)}
+        />
+      ) : (
+        <Building2 className="w-10 h-10" />
+      )}
+    </div>
+  );
+}
+
 export default function PortalPublico() {
   const { slug } = useParams();
   const [agenciaPublica, setAgenciaPublica] = useState(null);
@@ -10,10 +31,16 @@ export default function PortalPublico() {
   const [cargando, setCargando] = useState(true);
   const [noEncontrada, setNoEncontrada] = useState(false);
 
+  const [errorPortal, setErrorPortal] = useState(false);
+
   useEffect(() => {
+    let vigente = true;
     const cargarPortal = async () => {
       setCargando(true);
       setNoEncontrada(false);
+      setErrorPortal(false);
+      setAgenciaPublica(null);
+      setInmuebles([]);
 
       try {
         const { data: agenciaData, error: agenciaError } = await supabase
@@ -24,6 +51,7 @@ export default function PortalPublico() {
           .eq('slug', slug)
           .maybeSingle();
 
+        if (!vigente) return;
         if (agenciaError) throw agenciaError;
 
         if (!agenciaData) {
@@ -34,32 +62,46 @@ export default function PortalPublico() {
         setAgenciaPublica(agenciaData);
 
         const { data: propsData, error: propsError } = await supabase
-          .from('inmuebles')
-          .select('*')
-          .eq('agencia_id', agenciaData.id)
-          .eq('publicado_web', true)
-          .order('created_at', { ascending: false });
+          .rpc('obtener_inmuebles_publicos', { p_agencia_id: agenciaData.id });
 
-        if (!propsError) {
-          setInmuebles(propsData || []);
-        }
+        if (!vigente) return;
+        if (propsError) throw propsError;
+        setInmuebles(Array.isArray(propsData) ? propsData : []);
       } catch (err) {
+        if (!vigente) return;
         console.error('Error cargando portal público:', err.message);
-        setNoEncontrada(true);
+        setErrorPortal(true);
       } finally {
-        setCargando(false);
+        if (vigente) setCargando(false);
       }
     };
 
     if (slug) {
       cargarPortal();
+    } else {
+      setNoEncontrada(true);
+      setCargando(false);
     }
+    return () => { vigente = false; };
   }, [slug]);
 
   if (cargando) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center">
         <Loader2 className="w-8 h-8 animate-spin text-slate-700" />
+      </div>
+    );
+  }
+
+  if (errorPortal) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-6 text-center">
+        <Building2 className="w-12 h-12 text-slate-400 mb-3" />
+        <h1 className="text-xl font-bold text-slate-900">No se pudo cargar el portal</h1>
+        <p className="text-sm text-slate-500 mt-1">Intenta nuevamente en unos momentos.</p>
+        <button type="button" onClick={() => window.location.reload()} className="mt-5 px-4 py-2 rounded-lg bg-slate-900 text-white text-sm font-medium">
+          Reintentar
+        </button>
       </div>
     );
   }
@@ -164,9 +206,7 @@ export default function PortalPublico() {
                 className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-md transition flex flex-col justify-between"
               >
                 <div>
-                  <div className="h-44 bg-slate-200 flex items-center justify-center text-slate-400">
-                    <Building2 className="w-10 h-10" />
-                  </div>
+                  <FotoInmueble fotos={item.fotos} titulo={item.titulo} />
                   <div className="p-5">
                     <h4 className="font-bold text-slate-900 text-base">
                       {item.titulo || item.nombre || 'Inmueble disponible'}
