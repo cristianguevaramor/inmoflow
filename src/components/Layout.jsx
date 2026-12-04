@@ -53,7 +53,7 @@ export default function Layout() {
       visible: true,
     },
     {
-      nombre: 'Finanzas y Comisiones',
+      nombre: 'Gestión Financiera',
       ruta: '/finanzas',
       icono: BadgeDollarSign,
       visible: true,
