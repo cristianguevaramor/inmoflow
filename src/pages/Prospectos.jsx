@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Kanban,
   Plus,
@@ -25,8 +25,10 @@ const ETAPAS_DEFAULT = [
 ];
 
 export default function Prospectos() {
-  const { agencia, perfil, recargarPerfil } = useAuth();
+  const { agencia, perfil, recargarPerfil, tienePermiso } = useAuth();
 
+  const global = tienePermiso('ver_todos_prospectos');
+  const configura = tienePermiso('configurar_portal_web');
   const [etapas, setEtapas] = useState(ETAPAS_DEFAULT);
   const [prospectos, setProspectos] = useState([]);
   const [bitacoras, setBitacoras] = useState([]);
@@ -60,11 +62,19 @@ export default function Prospectos() {
 
   // Panel desplegable Detalle y Bitácora del prospecto
   const [prospectoSeleccionado, setProspectoSeleccionado] = useState(null);
+  const detalleRef = useRef(null);
+  useEffect(() => {
+    if (prospectoSeleccionado?.id) detalleRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [prospectoSeleccionado?.id]);
   const [actividadForm, setActividadForm] = useState({
     tipo_actividad: 'Llamada',
     detalle: '',
   });
   const [guardandoBitacora, setGuardandoBitacora] = useState(false);
+  const [filtroHistorial, setFiltroHistorial] = useState('todas');
+  const historialRef = useRef(null);
+  const listaHistorialRef = useRef(null);
+  useEffect(() => { setFiltroHistorial('todas'); }, [prospectoSeleccionado?.id]);
 
   // Modal Configurar Etapas del flujo
   const [modalEtapasAbierto, setModalEtapasAbierto] = useState(false);
@@ -93,7 +103,7 @@ export default function Prospectos() {
           .order('created_at', { ascending: false }),
         supabase
           .from('bitacora_prospectos')
-          .select('*')
+          .select('*, autor:perfiles(id,nombre_completo)')
           .eq('agencia_id', agencia.id)
           .order('created_at', { ascending: false }),
         supabase
@@ -107,13 +117,15 @@ export default function Prospectos() {
           .eq('activo', true),
       ]);
 
-      if (resProsp.error) throw resProsp.error;
+      for (const res of [resProsp,resBit,resInm,resAg]) if (res.error) throw res.error;
       setProspectos(resProsp.data || []);
       setBitacoras(resBit.error ? [] : resBit.data || []);
       setInmuebles(resInm.error ? [] : resInm.data || []);
       setAgentes(resAg.error ? [] : resAg.data || []);
+      return true;
     } catch (err) {
       setMensaje({ tipo: 'error', texto: `Error al cargar prospectos: ${err.message}` });
+      return false;
     } finally {
       setCargando(false);
     }
@@ -121,12 +133,12 @@ export default function Prospectos() {
 
   useEffect(() => {
     cargarDatos();
-  }, [agencia?.id]);
+  }, [agencia?.id, perfil?.id, global]);
 
   // Prospectos filtrados
   const prospectosFiltrados = useMemo(() => {
     return prospectos.filter((p) => {
-      if (alcanceVista === 'PROPIOS' && perfil?.id && p.agente_id !== perfil.id) {
+      if ((!global || alcanceVista === 'PROPIOS') && perfil?.id && p.agente_id !== perfil.id) {
         return false;
       }
       if (
@@ -137,14 +149,14 @@ export default function Prospectos() {
       }
       const q = busqueda.trim().toLowerCase();
       if (q) {
-        const matchNombre = (p.nombre || '').toLowerCase().includes(q);
+        const matchNombre = (p.nombre_cliente || '').toLowerCase().includes(q);
         const matchTel = (p.telefono || '').toLowerCase().includes(q);
         const matchInm = (p.inmueble_interes || '').toLowerCase().includes(q);
         if (!matchNombre && !matchTel && !matchInm) return false;
       }
       return true;
     });
-  }, [prospectos, alcanceVista, perfil?.id, filtroTipo, busqueda]);
+  }, [prospectos, global, alcanceVista, perfil?.id, filtroTipo, busqueda]);
 
   // Abrir modal crear prospecto (opcionalmente preseleccionando columna)
   const abrirModalNuevo = (etapaInicial = etapas[0]?.id || 'nuevo') => {
@@ -153,7 +165,8 @@ export default function Prospectos() {
       telefono: '',
       correo: '',
       tipo_interes: 'Venta',
-      inmueble_interes: inmuebles[0]?.titulo || '',
+      inmueble_interes: '',
+      inmueble_id: '',
       etapa: etapaInicial,
       agente_id: perfil?.id || agentes[0]?.id || '',
       comision_estimada: '',
@@ -174,12 +187,13 @@ export default function Prospectos() {
         .from('prospectos')
         .insert({
           agencia_id: agencia.id,
-          agente_id: formProspecto.agente_id || perfil?.id || null,
-          nombre: formProspecto.nombre.trim(),
+          agente_id: global ? (formProspecto.agente_id || perfil?.id) : perfil?.id,
+          nombre_cliente: formProspecto.nombre.trim(),
           telefono: formProspecto.telefono.trim(),
           correo: formProspecto.correo.trim(),
           tipo_interes: formProspecto.tipo_interes,
           inmueble_interes: formProspecto.inmueble_interes.trim(),
+          inmueble_id: formProspecto.inmueble_id || null,
           etapa: formProspecto.etapa,
           comision_estimada: Number(formProspecto.comision_estimada) || 0,
           notas: formProspecto.notas.trim(),
@@ -189,23 +203,11 @@ export default function Prospectos() {
 
       if (error) throw error;
 
-      await supabase.from('bitacora_prospectos').insert({
-        prospecto_id: data.id,
-        agencia_id: agencia.id,
-        tipo_actividad: 'Sistema',
-        detalle: `Prospecto registrado en el embudo (${formProspecto.tipo_interes})${
-          formProspecto.inmueble_interes
-            ? ` • Interés: ${formProspecto.inmueble_interes}`
-            : ''
-        }.`,
-        autor_nombre: perfil?.nombre_completo || 'Sistema',
-      });
-
       setModalCrearAbierto(false);
       await cargarDatos();
       setMensaje({
         tipo: 'exito',
-        texto: `Prospecto "${data.nombre}" agregado al tablero.`,
+        texto: `Prospecto "${data.nombre_cliente}" agregado al tablero.`,
       });
     } catch (err) {
       setMensaje({ tipo: 'error', texto: `No se pudo crear el prospecto: ${err.message}` });
@@ -219,8 +221,6 @@ export default function Prospectos() {
     const item = prospectos.find((p) => p.id === prospectoId);
     if (!item || item.etapa === nuevaEtapaId) return;
 
-    const nombreEtapa =
-      etapas.find((et) => et.id === nuevaEtapaId)?.nombre || nuevaEtapaId;
 
     // Actualización optimista
     setProspectos((prev) =>
@@ -234,17 +234,9 @@ export default function Prospectos() {
       const { error } = await supabase
         .from('prospectos')
         .update({ etapa: nuevaEtapaId })
-        .eq('id', prospectoId);
+        .eq('id', prospectoId).select('id').single();
 
       if (error) throw error;
-
-      await supabase.from('bitacora_prospectos').insert({
-        prospecto_id: prospectoId,
-        agencia_id: agencia.id,
-        tipo_actividad: 'Sistema',
-        detalle: `Etapa actualizada a "${nombreEtapa}".`,
-        autor_nombre: perfil?.nombre_completo || 'Agente',
-      });
 
       await cargarDatos();
     } catch (err) {
@@ -260,19 +252,22 @@ export default function Prospectos() {
 
     setGuardandoBitacora(true);
     try {
-      const { error } = await supabase.from('bitacora_prospectos').insert({
-        prospecto_id: prospectoSeleccionado.id,
-        agencia_id: agencia.id,
-        tipo_actividad: actividadForm.tipo_actividad,
-        detalle: actividadForm.detalle.trim(),
-        autor_nombre: perfil?.nombre_completo || 'Agente Inmobiliario',
-      });
+      const { error } = await supabase.rpc('registrar_interaccion_prospecto', { p_prospecto_id: prospectoSeleccionado.id, p_tipo: actividadForm.tipo_actividad, p_detalle: actividadForm.detalle.trim() });
 
       if (error) throw error;
 
       setActividadForm({ tipo_actividad: 'Llamada', detalle: '' });
-      await cargarDatos();
-      setMensaje({ tipo: 'exito', texto: 'Interacción registrada en la bitácora.' });
+      const actualizado = await cargarDatos();
+      if (actualizado) {
+        setFiltroHistorial('todas');
+        setMensaje({ tipo: 'exito', texto: 'Interacción registrada en la bitácora.' });
+        requestAnimationFrame(() => {
+          if (listaHistorialRef.current) listaHistorialRef.current.scrollTop = 0;
+          historialRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        });
+      } else {
+        setMensaje({ tipo: 'error', texto: 'La interacción se guardó, pero no se pudo actualizar el historial. Recarga la página.' });
+      }
     } catch (err) {
       setMensaje({ tipo: 'error', texto: `Error al guardar bitácora: ${err.message}` });
     } finally {
@@ -283,7 +278,7 @@ export default function Prospectos() {
   // Guardar etapas personalizadas del flujo
   const handleGuardarEtapas = async (e) => {
     e.preventDefault();
-    if (!agencia?.id) return;
+    if (!agencia?.id || !configura) return;
     const limpias = etapasEditables
       .filter((et) => et.nombre.trim())
       .map((et, idx) => ({
@@ -298,7 +293,7 @@ export default function Prospectos() {
       const { error } = await supabase
         .from('agencias')
         .update({ etapas_kanban: limpias })
-        .eq('id', agencia.id);
+        .eq('id', agencia.id).select('id').single();
 
       if (error) throw error;
 
@@ -317,6 +312,15 @@ export default function Prospectos() {
     if (!prospectoSeleccionado?.id) return [];
     return bitacoras.filter((b) => b.prospecto_id === prospectoSeleccionado.id);
   }, [bitacoras, prospectoSeleccionado?.id]);
+
+  const historialFiltrado = bitacoraProspectoActual.filter((ev) =>
+    filtroHistorial === 'todas' || (filtroHistorial === 'sistema' ? ev.tipo_interaccion === 'Sistema' : ev.tipo_interaccion !== 'Sistema')
+  );
+  const conteoInteracciones = useMemo(() => {
+    const conteo = {};
+    for (const ev of bitacoras) if (ev.tipo_interaccion !== 'Sistema') conteo[ev.prospecto_id] = (conteo[ev.prospecto_id] || 0) + 1;
+    return conteo;
+  }, [bitacoras]);
 
   const formatoCOP = (val) =>
     Number(val) > 0
@@ -339,7 +343,7 @@ export default function Prospectos() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <button
+          {configura && <button
             type="button"
             onClick={() => {
               setEtapasEditables(etapas);
@@ -349,7 +353,7 @@ export default function Prospectos() {
           >
             <Settings className="w-4 h-4 text-slate-500" />
             Configuración (Etapas de flujo)
-          </button>
+          </button>}
 
           <button
             type="button"
@@ -357,7 +361,7 @@ export default function Prospectos() {
             className="inline-flex items-center gap-2 bg-slate-900 hover:bg-slate-800 text-white font-semibold px-4 py-2.5 rounded-lg text-xs sm:text-sm transition cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            + nuevo prospecto
+            Nuevo prospecto
           </button>
         </div>
       </div>
@@ -383,6 +387,7 @@ export default function Prospectos() {
 
       {/* Barra de Filtros y Búsqueda del Wireframe */}
       <div className="bg-white p-4 rounded-xl border border-slate-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        {global && (
         <div>
           <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">
             Alcance
@@ -396,6 +401,7 @@ export default function Prospectos() {
             <option value="PROPIOS">Mis prospectos</option>
           </select>
         </div>
+        )}
 
         <div>
           <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">
@@ -439,7 +445,7 @@ export default function Prospectos() {
             </h2>
           </div>
           <span className="text-xs text-slate-400">
-            Haz clic en una tarjeta para abrir su detalle y bitácora
+            Haz clic en una tarjeta para ver sus comentarios y bitácora
           </span>
         </div>
 
@@ -502,7 +508,7 @@ export default function Prospectos() {
                             >
                               <div className="flex items-start justify-between gap-2">
                                 <p className="font-bold text-sm text-slate-900 leading-snug">
-                                  {card.nombre}
+                                  {card.nombre_cliente}
                                 </p>
                                 <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700 shrink-0">
                                   {card.tipo_interes || 'Venta'}
@@ -537,6 +543,10 @@ export default function Prospectos() {
                                 )}
                               </div>
 
+                              <div className="flex items-center gap-1.5 text-xs text-blue-700 font-medium">
+                                <MessageSquare className="w-3.5 h-3.5" />
+                                {conteoInteracciones[card.id] || 0} interacciones · Ver detalle
+                              </div>
                               {/* Selector rápido de etapa */}
                               <div
                                 onClick={(e) => e.stopPropagation()}
@@ -569,7 +579,7 @@ export default function Prospectos() {
                       className="w-full py-2 px-3 rounded-lg border border-dashed border-slate-300 hover:border-blue-600 hover:bg-blue-50/40 text-xs font-semibold text-slate-700 hover:text-blue-700 transition flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" />
-                      + Agregar
+                      Agregar
                     </button>
                   </div>
                 </div>
@@ -581,14 +591,14 @@ export default function Prospectos() {
 
       {/* ==================== PANEL DESPLEGABLE: DETALLE Y BITÁCORA DEL PROSPECTO ==================== */}
       {prospectoSeleccionado && (
-        <div className="bg-white rounded-2xl border-2 border-slate-900 shadow-lg overflow-hidden">
+        <div ref={detalleRef} className="scroll-mt-24 bg-white rounded-2xl border-2 border-slate-900 shadow-lg overflow-hidden">
           <div className="bg-slate-900 px-6 py-4 flex items-center justify-between text-white">
             <div>
               <h3 className="font-bold text-sm sm:text-base">
                 Panel desplegable: Detalle y Bitácora del prospecto
               </h3>
               <p className="text-xs text-slate-400">
-                Seguimiento comercial y cronología de interacciones de {prospectoSeleccionado.nombre}
+                Seguimiento comercial y cronología de interacciones de {prospectoSeleccionado.nombre_cliente}
               </p>
             </div>
             <button
@@ -609,7 +619,7 @@ export default function Prospectos() {
                   Datos del cliente
                 </h4>
                 <p className="text-base font-bold text-slate-900">
-                  {prospectoSeleccionado.nombre}
+                  {prospectoSeleccionado.nombre_cliente}
                 </p>
                 {prospectoSeleccionado.telefono && (
                   <p className="text-xs text-slate-700 flex items-center gap-2">
@@ -654,7 +664,7 @@ export default function Prospectos() {
                 <div className="flex items-center justify-between gap-2">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
                     <MessageSquare className="w-3.5 h-3.5 text-blue-600" />
-                    Bitácora de interacciones y trazabilidad • Nueva nota / Actividad
+                    Registrar interacción
                   </h4>
 
                   <select
@@ -695,39 +705,41 @@ export default function Prospectos() {
                     ) : (
                       <Send className="w-3.5 h-3.5" />
                     )}
-                    Guardar Bitácora
+                    Registrar actividad
                   </button>
                 </div>
               </form>
 
-              {/* Historial Cronológico */}
-              <div className="space-y-2.5">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-                  <Clock className="w-3.5 h-3.5" />
-                  Historial Cronológico
-                </h4>
-
-                <div className="divide-y divide-slate-200 border border-slate-200 rounded-xl max-h-64 overflow-y-auto">
-                  {bitacoraProspectoActual.length === 0 ? (
-                    <p className="p-4 text-xs text-slate-500">
-                      [{new Date(prospectoSeleccionado.created_at).toLocaleDateString('es-CO')} - Sistema]: Prospecto registrado en el embudo comercial.
-                    </p>
-                  ) : (
-                    bitacoraProspectoActual.map((ev) => (
-                      <div key={ev.id} className="p-3 text-xs space-y-1">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="font-bold text-slate-800">
-                            [{new Date(ev.created_at).toLocaleString('es-CO')} -{' '}
-                            {ev.autor_nombre || 'Agente'}]
-                          </span>
-                          <span className="px-2 py-0.5 rounded bg-blue-50 text-blue-700 font-semibold text-[10px]">
-                            {ev.tipo_actividad}
-                          </span>
+              <div ref={historialRef} className="space-y-3 scroll-mt-4">
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="text-sm font-bold text-slate-800 flex items-center gap-2">
+                    <Clock className="w-4 h-4 text-blue-600" /> Historial de actividades
+                  </h4>
+                  <span className="text-xs text-slate-500">{bitacoraProspectoActual.length} registros</span>
+                </div>
+                <div className="flex flex-wrap gap-1 rounded-lg bg-slate-100 p-1">
+                  {[['todas','Todas'],['manual','Interacciones'],['sistema','Sistema']].map(([id,label]) => (
+                    <button key={id} type="button" aria-pressed={filtroHistorial === id} onClick={() => setFiltroHistorial(id)} className={`flex-1 rounded-md px-3 py-2 text-xs font-semibold cursor-pointer ${filtroHistorial === id ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600 hover:bg-white/60'}`}>{label}</button>
+                  ))}
+                </div>
+                <div ref={listaHistorialRef} className="divide-y divide-slate-200 border border-slate-200 rounded-xl max-h-96 overflow-y-auto">
+                  {historialFiltrado.length === 0 ? (
+                    <p className="p-5 text-sm text-slate-500">No hay actividades en esta vista.</p>
+                  ) : historialFiltrado.map((ev) => {
+                    const sistema = ev.tipo_interaccion === 'Sistema';
+                    const Icono = sistema ? Clock : ev.tipo_interaccion === 'Llamada' ? Phone : ev.tipo_interaccion === 'Correo' ? Mail : MessageSquare;
+                    const titulo = sistema ? (ev.detalle?.startsWith('Etapa actualizada') ? 'Cambio de etapa' : ev.detalle?.startsWith('Prospecto registrado') ? 'Prospecto creado' : 'Evento del sistema') : ev.tipo_interaccion;
+                    return (
+                      <div key={ev.id} className={`flex items-start gap-3 p-4 ${sistema ? 'bg-slate-50' : 'bg-white'}`}>
+                        <div className={`shrink-0 rounded-full p-2 ${sistema ? 'bg-slate-200 text-slate-500' : ev.tipo_interaccion === 'WhatsApp' ? 'bg-emerald-100 text-emerald-700' : 'bg-blue-100 text-blue-700'}`}><Icono className="w-4 h-4" /></div>
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <p className="text-sm font-semibold text-slate-800">{titulo}</p>
+                          <p className="text-xs text-slate-500">{ev.autor?.nombre_completo || 'Usuario'} · {new Date(ev.created_at).toLocaleString('es-CO')}</p>
+                          <p className={`whitespace-pre-wrap break-words ${sistema ? 'text-xs text-slate-600' : 'text-sm text-slate-800 leading-relaxed'}`}>{ev.detalle}</p>
                         </div>
-                        <p className="text-slate-700">{ev.detalle}</p>
                       </div>
-                    ))
-                  )}
+                    );
+                  })}
                 </div>
               </div>
             </div>
@@ -841,23 +853,10 @@ export default function Prospectos() {
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Inmueble de interés
                 </label>
-                <input
-                  list="lista-inmuebles-prospecto"
-                  value={formProspecto.inmueble_interes}
-                  onChange={(e) =>
-                    setFormProspecto({
-                      ...formProspecto,
-                      inmueble_interes: e.target.value,
-                    })
-                  }
-                  placeholder="Seleccione o escriba un inmueble"
-                  className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-600"
-                />
-                <datalist id="lista-inmuebles-prospecto">
-                  {inmuebles.map((i) => (
-                    <option key={i.id} value={i.titulo} />
-                  ))}
-                </datalist>
+                <select value={formProspecto.inmueble_id || ''} onChange={e => { const i = inmuebles.find(x => x.id === e.target.value); setFormProspecto(f => ({...f, inmueble_id: e.target.value, inmueble_interes: i?.titulo || ''})); }} className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+                  <option value="">Sin inmueble asignado</option>
+                  {inmuebles.map(i => <option key={i.id} value={i.id}>{i.codigo} - {i.titulo}</option>)}
+                </select>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -866,13 +865,14 @@ export default function Prospectos() {
                     Agente asignado
                   </label>
                   <select
-                    value={formProspecto.agente_id}
+                    disabled={!global}
+                  value={formProspecto.agente_id}
                     onChange={(e) =>
                       setFormProspecto({ ...formProspecto, agente_id: e.target.value })
                     }
                     className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm bg-white"
                   >
-                    {agentes.map((ag) => (
+                    {agentes.filter(ag => global || ag.id === perfil?.id).map((ag) => (
                       <option key={ag.id} value={ag.id}>
                         {ag.nombre_completo}
                       </option>
@@ -923,7 +923,7 @@ export default function Prospectos() {
       )}
 
       {/* ==================== MODAL CONFIGURAR ETAPAS DEL FLUJO ==================== */}
-      {modalEtapasAbierto && (
+      {modalEtapasAbierto && configura && (
         <div className="fixed inset-0 bg-slate-900/60 z-40 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden">
             <div className="bg-slate-900 px-6 py-4 flex items-center justify-between text-white">

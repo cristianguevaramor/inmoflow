@@ -10,7 +10,6 @@ import {
   RotateCcw,
   Eye,
   Edit3,
-  Trash2,
   Search,
   X,
   Loader2,
@@ -104,11 +103,13 @@ export default function GestionDocumental() {
           .select('*')
           .eq('agencia_id', agencia.id)
           .order('created_at', { ascending: false }),
-        supabase.from('prospectos').select('id, nombre').eq('agencia_id', agencia.id),
+        supabase.from('prospectos').select('id, nombre_cliente').eq('agencia_id', agencia.id),
         supabase.from('inmuebles').select('id, titulo, direccion').eq('agencia_id', agencia.id),
-        supabase.from('contratos').select('id, codigo').eq('agencia_id', agencia.id),
+        supabase.from('contratos').select('id, tipo_contrato, nombre_arrendatario_comprador, fecha_inicio').eq('agencia_id', agencia.id),
       ]);
 
+      const fallo = [resExp, resDocs, resHist, resProsp, resInm, resCont].find(r => r.error);
+      if (fallo) throw fallo.error;
       setExpedientes(resExp.error ? [] : resExp.data || []);
       setDocumentos(resDocs.error ? [] : resDocs.data || []);
       setHistorial(resHist.error ? [] : resHist.data || []);
@@ -124,20 +125,8 @@ export default function GestionDocumental() {
 
   useEffect(() => {
     cargarTodo();
-  }, [agencia?.id]);
+  }, [agencia?.id, perfil?.id]);
 
-  // Registrar evento en historial del expediente
-  const registrarEventoHistorial = async (expedienteId, titulo, detalle, categoria = 'actualizacion') => {
-    if (!agencia?.id || !expedienteId) return;
-    await supabase.from('historial_expedientes').insert({
-      expediente_id: expedienteId,
-      agencia_id: agencia.id,
-      titulo,
-      detalle,
-      categoria,
-      usuario_nombre: perfil?.nombre_completo || 'Usuario del sistema',
-    });
-  };
 
   // KPIs superiores
   const kpis = useMemo(() => {
@@ -158,11 +147,6 @@ export default function GestionDocumental() {
     };
   }, [expedientes]);
 
-  // Generar siguiente número consecutivo de 6 dígitos (ej. 000001)
-  const generarSiguienteNumero = () => {
-    const siguiente = expedientes.length + 1;
-    return String(siguiente).padStart(6, '0');
-  };
 
   // Iniciar asistente de creación
   const iniciarCreacion = () => {
@@ -191,19 +175,16 @@ export default function GestionDocumental() {
     setMensaje({ tipo: '', texto: '' });
 
     try {
-      const numeroGenerado = generarSiguienteNumero();
       const { data, error } = await supabase
         .from('expedientes')
         .insert({
           agencia_id: agencia.id,
-          numero_expediente: numeroGenerado,
           tipo: formExpediente.tipo,
           referencia: formExpediente.referencia.trim(),
           cliente_nombre: formExpediente.cliente_nombre.trim(),
           inmueble_ref: formExpediente.inmueble_ref.trim(),
           contrato_ref: formExpediente.contrato_ref.trim(),
           responsable_id: perfil?.id || null,
-          responsable_nombre: perfil?.nombre_completo || 'Responsable',
           estado: formExpediente.estado,
           observaciones: formExpediente.observaciones.trim(),
           archivado: false,
@@ -215,12 +196,6 @@ export default function GestionDocumental() {
 
       setExpedienteWizardId(data.id);
       setExpedienteCreadoNum(data.numero_expediente);
-      await registrarEventoHistorial(
-        data.id,
-        'Expediente creado',
-        `Se creó el expediente N° ${data.numero_expediente} (${data.tipo}) en el sistema.`,
-        'creacion'
-      );
 
       setPasoWizard(2);
     } catch (err) {
@@ -232,44 +207,32 @@ export default function GestionDocumental() {
 
   // Subir documento a Storage y registrar en documentos_expediente
   const subirDocumentoAExpediente = async (expId) => {
-    if (!archivoDoc || !expId || !agencia?.id) return;
+    if (!archivoDoc || !expId || !agencia?.id) throw new Error('Selecciona un archivo y un expediente válido.');
 
     const tamanoMaxBytes = 10 * 1024 * 1024;
     if (archivoDoc.size > tamanoMaxBytes) {
       throw new Error('El archivo supera el límite permitido de 10 MB.');
     }
 
-    const extension = archivoDoc.name.split('.').pop();
-    const rutaStorage = `expedientes/${agencia.id}/${expId}-${Date.now()}.${extension}`;
-
+    const extension = archivoDoc.name.split('.').pop().toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12) || 'bin';
+    const rutaStorage = `${agencia.id}/${expId}/${crypto.randomUUID()}.${extension}`;
     const { error: upError } = await supabase.storage
-      .from('inmuebles')
-      .upload(rutaStorage, archivoDoc, { upsert: true });
-
-    let urlPublica = '';
-    if (!upError) {
-      const { data: pub } = supabase.storage.from('inmuebles').getPublicUrl(rutaStorage);
-      urlPublica = pub?.publicUrl || '';
-    }
+      .from('expedientes-docs')
+      .upload(rutaStorage, archivoDoc, { upsert: false });
+    if (upError) throw upError;
 
     const { error: dbError } = await supabase.from('documentos_expediente').insert({
       expediente_id: expId,
       agencia_id: agencia.id,
       tipo_documento: tipoDocSeleccionado,
       nombre_archivo: archivoDoc.name,
-      archivo_url: urlPublica,
+      archivo_url: rutaStorage,
       descripcion: descripcionDoc.trim(),
       estado: 'Recibido',
     });
 
-    if (dbError) throw dbError;
+    if (dbError) throw new Error(`Archivo cargado, pero no registrado: ${dbError.message}. Informa al administrador.`);
 
-    await registrarEventoHistorial(
-      expId,
-      `Documento cargado: ${archivoDoc.name}`,
-      `Se añadió "${tipoDocSeleccionado}" al expediente.`,
-      'documento'
-    );
   };
 
   // Paso 2 -> Guardar documento y avanzar al Paso 3 (Finalizar)
@@ -317,15 +280,9 @@ export default function GestionDocumental() {
       const { error } = await supabase
         .from('expedientes')
         .update({ estado: nuevoEstado })
-        .eq('id', exp.id);
+        .eq('id', exp.id).select('id').single();
       if (error) throw error;
 
-      await registrarEventoHistorial(
-        exp.id,
-        'Información actualizada',
-        `Se modificó el estado del expediente a "${nuevoEstado}".`,
-        'actualizacion'
-      );
 
       setExpedienteActual((prev) => (prev ? { ...prev, estado: nuevoEstado } : prev));
       await cargarTodo();
@@ -342,20 +299,11 @@ export default function GestionDocumental() {
         .from('expedientes')
         .update({
           archivado: archivar,
-          fecha_archivo: archivar ? new Date().toISOString() : null,
         })
-        .eq('id', exp.id);
+        .eq('id', exp.id).select('id').single();
 
       if (error) throw error;
 
-      await registrarEventoHistorial(
-        exp.id,
-        archivar ? 'Expediente archivado' : 'Expediente restaurado',
-        archivar
-          ? 'Se envió el expediente al archivo histórico.'
-          : 'Se restauró el expediente a la lista activa.',
-        'archivo'
-      );
 
       setMenuAccionId(null);
       await cargarTodo();
@@ -370,23 +318,21 @@ export default function GestionDocumental() {
     }
   };
 
-  // Eliminar expediente
-  const eliminarExpediente = async (exp) => {
+
+  const abrirArchivoPrivado = async (doc) => {
+    const ventana = window.open('about:blank', '_blank');
+    if (!ventana) {
+      setMensaje({ tipo: 'error', texto: 'Permite las ventanas emergentes para abrir el archivo.' });
+      return;
+    }
+    ventana.opener = null;
     try {
-      const { error } = await supabase.from('expedientes').delete().eq('id', exp.id);
-      if (error) throw error;
-      setMenuAccionId(null);
-      if (expedienteActual?.id === exp.id) {
-        setExpedienteActual(null);
-        setVista('consultar');
-      }
-      await cargarTodo();
-      setMensaje({
-        tipo: 'exito',
-        texto: `Expediente N° ${exp.numero_expediente} eliminado.`,
-      });
+      const { data, error } = await supabase.storage.from('expedientes-docs').createSignedUrl(doc.archivo_url, 60);
+      if (error || !data?.signedUrl) throw error || new Error('No se pudo generar el enlace.');
+      ventana.location.replace(data.signedUrl);
     } catch (err) {
-      setMensaje({ tipo: 'error', texto: err.message });
+      ventana.close();
+      setMensaje({ tipo: 'error', texto: `No se pudo abrir el archivo: ${err.message}` });
     }
   };
 
@@ -682,7 +628,7 @@ export default function GestionDocumental() {
                       />
                       <datalist id="lista-clientes-exp">
                         {clientesCatalogo.map((c) => (
-                          <option key={c.id} value={c.nombre} />
+                          <option key={c.id} value={c.nombre_cliente} />
                         ))}
                       </datalist>
                     </div>
@@ -723,7 +669,7 @@ export default function GestionDocumental() {
                       />
                       <datalist id="lista-contratos-exp">
                         {contratosCatalogo.map((ct) => (
-                          <option key={ct.id} value={ct.codigo} />
+                          <option key={ct.id} value={`${ct.tipo_contrato} - ${ct.nombre_arrendatario_comprador} (${ct.fecha_inicio})`} />
                         ))}
                       </datalist>
                     </div>
@@ -1067,11 +1013,12 @@ export default function GestionDocumental() {
 
                       <button
                         type="button"
-                        onClick={() => setModalSubirDocAbierto(true)}
+                        disabled={expedienteActual.archivado}
+                        onClick={() => { setArchivoDoc(null); setDescripcionDoc(''); setModalSubirDocAbierto(true); }}
                         className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer"
                       >
                         <Upload className="w-3.5 h-3.5" />
-                        + Cargar documentos
+                        Cargar documentos
                       </button>
                     </div>
                   </div>
@@ -1116,17 +1063,16 @@ export default function GestionDocumental() {
                               </td>
                               <td className="py-3 px-4 text-right">
                                 {doc.archivo_url ? (
-                                  <a
-                                    href={doc.archivo_url}
-                                    target="_blank"
-                                    rel="noreferrer"
+                                  <button
+                                    type="button"
+                                    onClick={() => abrirArchivoPrivado(doc)}
                                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-300 hover:bg-slate-100 text-xs font-medium text-slate-700"
                                   >
                                     <Eye className="w-3.5 h-3.5" />
                                     Ver
-                                  </a>
+                                  </button>
                                 ) : (
-                                  <span className="text-xs text-slate-400">Registrado</span>
+                                  <span className="text-xs text-slate-400">Sin archivo</span>
                                 )}
                               </td>
                             </tr>
@@ -1373,14 +1319,6 @@ export default function GestionDocumental() {
                                   <Archive className="w-3.5 h-3.5" />
                                   Archivar expediente
                                 </button>
-                                <button
-                                  type="button"
-                                  onClick={() => eliminarExpediente(exp)}
-                                  className="w-full px-3.5 py-2 hover:bg-red-50 flex items-center gap-2 text-red-700 cursor-pointer"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                  Eliminar expediente
-                                </button>
                               </div>
                             )}
                           </td>
@@ -1395,7 +1333,7 @@ export default function GestionDocumental() {
         </div>
       </div>
 
-      {/* Modal: + Cargar documentos desde Detalle */}
+      {/* Modal: Cargar documentos desde Detalle */}
       {modalSubirDocAbierto && expedienteActual && (
         <div className="fixed inset-0 bg-slate-900/60 z-40 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden">
