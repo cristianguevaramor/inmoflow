@@ -49,7 +49,7 @@ export function AuthProvider({ children }) {
             correo_contacto,
             etapas_kanban
           ),
-          rol:roles (
+          rol:roles!perfiles_rol_agencia_fkey (
             id,
             nombre,
             permisos
@@ -64,7 +64,7 @@ export function AuthProvider({ children }) {
         solicitud === solicitudRef.current &&
         usuarioActualRef.current === userId
       ) {
-        setPerfil(data);
+        setPerfil(data?.activo === true && data?.agencia?.id && data?.rol?.id ? data : null);
       }
     } catch (err) {
       if (
@@ -144,6 +144,20 @@ export function AuthProvider({ children }) {
     };
   }, []);
 
+  // Revalidar permisos al regresar a la aplicación y periódicamente.
+  useEffect(() => {
+    if (!user?.id) return;
+    const verificar = () => {
+      if (usuarioActualRef.current === user.id) cargarPerfilCompleto(user.id);
+    };
+    window.addEventListener('focus', verificar);
+    const intervalo = setInterval(verificar, 30000);
+    return () => {
+      window.removeEventListener('focus', verificar);
+      clearInterval(intervalo);
+    };
+  }, [user?.id]);
+
   const iniciarSesion = async (email, password) => {
     const { data, error } =
       await supabase.auth.signInWithPassword({
@@ -170,7 +184,7 @@ export function AuthProvider({ children }) {
   };
 
   const tienePermiso = (clavePermiso) => {
-    if (!perfil?.activo || !perfil?.rol?.permisos) {
+    if (perfil?.activo !== true || !perfil?.agencia?.id || !perfil?.rol?.permisos) {
       return false;
     }
 

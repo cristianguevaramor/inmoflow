@@ -28,7 +28,7 @@ export default function Prospectos() {
   const { agencia, perfil, recargarPerfil, tienePermiso } = useAuth();
 
   const global = tienePermiso('ver_todos_prospectos');
-  const configura = tienePermiso('configurar_portal_web');
+  const configura = tienePermiso('configurar_flujos_kanban');
   const [etapas, setEtapas] = useState(ETAPAS_DEFAULT);
   const [prospectos, setProspectos] = useState([]);
   const [bitacoras, setBitacoras] = useState([]);

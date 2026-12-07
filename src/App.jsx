@@ -13,7 +13,7 @@ import Prospectos from './pages/Prospectos';
 import CalculadoraFinanzas from './pages/CalculadoraFinanzas';
 
 function RutaProtegida({ children }) {
-  const { user, loading } = useAuth();
+  const { user, loading, perfil, cerrarSesion } = useAuth();
 
   if (loading) {
     return (
@@ -27,6 +27,19 @@ function RutaProtegida({ children }) {
     return <Navigate to="/login" replace />;
   }
 
+  if (perfil?.activo !== true || !perfil?.agencia?.id || !perfil?.rol?.id) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
+        <div className="bg-white border border-slate-200 rounded-xl p-8 max-w-md text-center">
+          <h1 className="text-xl font-bold text-slate-900">Acceso no habilitado</h1>
+          <p className="text-sm text-slate-600 mt-3">Tu perfil está inactivo, no tiene una asignación válida o no se pudo consultar. Contacta al administrador.</p>
+          <button className="mt-5 px-4 py-2 rounded-lg bg-slate-900 text-white" onClick={async () => {
+            try { await cerrarSesion(); } catch (err) { alert(err.message); }
+          }}>Cerrar sesión</button>
+        </div>
+      </div>
+    );
+  }
   return children;
 }
 

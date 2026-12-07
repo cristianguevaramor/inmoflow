@@ -25,11 +25,13 @@ const PERMISOS_DEFAULT = {
   ver_todos_expedientes_contratos: false,
   exportar_fichas_roi: true,
   configurar_portal_web: false,
+  configurar_flujos_kanban: false,
+  configurar_flujos_documentales: false,
   gestionar_usuarios_roles: false,
 };
 
 export default function UsuariosRoles() {
-  const { agencia, perfil: perfilActual, recargarPerfil } = useAuth();
+  const { agencia, perfil: perfilActual, recargarPerfil, tienePermiso } = useAuth();
 
   const [tabActiva, setTabActiva] = useState('usuarios'); // 'usuarios' | 'matriz'
   const [usuarios, setUsuarios] = useState([]);
@@ -64,8 +66,14 @@ export default function UsuariosRoles() {
   const [nuevoRolDesc, setNuevoRolDesc] = useState('');
   const [creandoRol, setCreandoRol] = useState(false);
 
+  const autorizado = tienePermiso('gestionar_usuarios_roles');
+  const puedeDelegar = (r) => Boolean(r?.id) && Object.entries(r.permisos || {}).every(([k,v]) => v !== true || tienePermiso(k));
+  const puedeEditarRol = (r) => autorizado && r.id !== perfilActual?.rol?.id && puedeDelegar(r);
+  const puedeEditarUsuario = (u) => autorizado && puedeDelegar(roles.find(r => r.id === u.rol_id));
+  const rolesAsignables = roles.filter(puedeDelegar);
+
   const cargarDatos = async () => {
-    if (!agencia?.id) return;
+    if (!agencia?.id || !autorizado) return;
     setCargando(true);
     try {
       const [{ data: dataRoles, error: errRoles }, { data: dataUsuarios, error: errUsers }] =
@@ -77,7 +85,7 @@ export default function UsuariosRoles() {
             .order('created_at', { ascending: true }),
           supabase
             .from('perfiles')
-            .select('*, rol:roles(id, nombre)')
+            .select('*, rol:roles!perfiles_rol_agencia_fkey(id, nombre)')
             .eq('agencia_id', agencia.id)
             .order('created_at', { ascending: true }),
         ]);
@@ -90,7 +98,7 @@ export default function UsuariosRoles() {
 
       const mapaMatriz = {};
       (dataRoles || []).forEach((r) => {
-        mapaMatriz[r.id] = { ...PERMISOS_DEFAULT, ...(r.permisos || {}) };
+        mapaMatriz[r.id] = Object.fromEntries(Object.keys(PERMISOS_DEFAULT).map(k => [k, r.permisos?.[k] === true]));
       });
       setMatrizEditada(mapaMatriz);
     } catch (err) {
@@ -102,7 +110,7 @@ export default function UsuariosRoles() {
 
   useEffect(() => {
     cargarDatos();
-  }, [agencia?.id]);
+  }, [agencia?.id, autorizado]);
 
   // Filtrado de usuarios
   const usuariosFiltrados = useMemo(() => {
@@ -131,13 +139,14 @@ export default function UsuariosRoles() {
       correo: '',
       telefono: '',
       password: '',
-      rol_id: roles[0]?.id || '',
+      rol_id: rolesAsignables[0]?.id || '',
     });
     setModalUsuarioAbierto(true);
   };
 
   // Abrir modal editar usuario
   const abrirModalEditarUsuario = (userItem) => {
+    if (!puedeEditarUsuario(userItem)) return;
     setUsuarioEditando(userItem);
     setFormUsuario({
       nombre_completo: userItem.nombre_completo || '',
@@ -152,6 +161,7 @@ export default function UsuariosRoles() {
   // Guardar usuario (Crear vía RPC o Actualizar perfil)
   const handleGuardarUsuario = async (e) => {
     e.preventDefault();
+    if (!autorizado) return;
     setGuardandoUsuario(true);
     setMensaje({ tipo: '', texto: '' });
 
@@ -162,15 +172,15 @@ export default function UsuariosRoles() {
           .update({
             nombre_completo: formUsuario.nombre_completo.trim(),
             telefono: formUsuario.telefono.trim(),
-            rol_id: formUsuario.rol_id,
+            ...(usuarioEditando.id !== perfilActual?.id ? { rol_id: formUsuario.rol_id } : {}),
           })
-          .eq('id', usuarioEditando.id);
+          .eq('id', usuarioEditando.id).select('id').single();
 
         if (error) throw error;
         setMensaje({ tipo: 'exito', texto: 'Usuario actualizado correctamente.' });
       } else {
-        if (formUsuario.password.length < 6) {
-          throw new Error('La contraseña inicial debe tener al menos 6 caracteres.');
+        if (formUsuario.password.length < 8 || new TextEncoder().encode(formUsuario.password).length > 72) {
+          throw new Error('La contraseña inicial debe tener al menos 8 caracteres y máximo 72 bytes.');
         }
         const { error } = await supabase.rpc('crear_usuario_agencia', {
           p_email: formUsuario.correo,
@@ -201,6 +211,7 @@ export default function UsuariosRoles() {
 
   // Activar / Desactivar usuario
   const toggleEstadoUsuario = async (userItem) => {
+    if (!puedeEditarUsuario(userItem)) return;
     if (userItem.id === perfilActual?.id) {
       setMensaje({
         tipo: 'error',
@@ -213,7 +224,7 @@ export default function UsuariosRoles() {
       const { error } = await supabase
         .from('perfiles')
         .update({ activo: !userItem.activo })
-        .eq('id', userItem.id);
+        .eq('id', userItem.id).select('id').single();
 
       if (error) throw error;
       await cargarDatos();
@@ -230,6 +241,7 @@ export default function UsuariosRoles() {
 
   // Cambiar permiso en matriz
   const actualizarPermisoRol = (rolId, clave, valor) => {
+    if (!puedeEditarRol(roles.find(r => r.id === rolId) || {}) || (valor && !tienePermiso(clave))) return;
     setMatrizEditada((prev) => ({
       ...prev,
       [rolId]: {
@@ -247,19 +259,21 @@ export default function UsuariosRoles() {
     try {
       for (const rolItem of roles) {
         const nuevosPermisos = matrizEditada[rolItem.id];
-        if (nuevosPermisos) {
+        const cambio = Object.keys(PERMISOS_DEFAULT).some(k => (nuevosPermisos?.[k] === true) !== (rolItem.permisos?.[k] === true));
+        if (nuevosPermisos && cambio && puedeEditarRol(rolItem)) {
           const { error } = await supabase
             .from('roles')
             .update({ permisos: nuevosPermisos })
-            .eq('id', rolItem.id);
+            .eq('id', rolItem.id).select('id').single();
           if (error) throw error;
         }
       }
 
+      await cargarDatos();
       await recargarPerfil();
       setMensaje({
         tipo: 'exito',
-        texto: 'Matriz de permisos RBAC actualizada para todos los roles.',
+        texto: 'Cambios autorizados de la matriz de permisos guardados.',
       });
     } catch (err) {
       setMensaje({ tipo: 'error', texto: `Error al guardar permisos: ${err.message}` });
@@ -279,7 +293,7 @@ export default function UsuariosRoles() {
         agencia_id: agencia.id,
         nombre: nuevoRolNombre.trim(),
         descripcion: nuevoRolDesc.trim() || 'Rol personalizado de agencia',
-        permisos: PERMISOS_DEFAULT,
+        permisos: Object.fromEntries(Object.entries(PERMISOS_DEFAULT).map(([k,v]) => [k, v && tienePermiso(k)])),
       });
 
       if (error) throw error;
@@ -330,8 +344,12 @@ export default function UsuariosRoles() {
     { clave: 'gestionar_comisiones', label: 'Gestionar comisiones (requiere consulta global)' },
     { clave: 'exportar_fichas_roi', label: 'Exportar Fichas PDF y Calculadora ROI' },
     { clave: 'configurar_portal_web', label: 'Configurar Portal Web (/p/slug)' },
-    { clave: 'gestionar_usuarios_roles', label: 'Crear / Eliminar Usuarios y Roles' },
+    { clave: 'configurar_flujos_kanban', label: 'Configurar flujos Kanban' },
+    { clave: 'configurar_flujos_documentales', label: 'Configurar flujos documentales' },
+    { clave: 'gestionar_usuarios_roles', label: 'Gestionar usuarios y roles' },
   ];
+
+  if (!autorizado) return <div className="bg-white rounded-xl border border-slate-200 p-8">No tienes permiso para gestionar usuarios y roles.</div>;
 
   return (
     <div className="space-y-6">
@@ -499,6 +517,7 @@ export default function UsuariosRoles() {
                         <td className="py-3.5 px-5 text-right">
                           <div className="inline-flex items-center gap-2">
                             <button
+                              disabled={!puedeEditarUsuario(u)}
                               onClick={() => abrirModalEditarUsuario(u)}
                               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-100 text-xs font-medium text-slate-700 cursor-pointer"
                             >
@@ -507,6 +526,7 @@ export default function UsuariosRoles() {
                             </button>
 
                             <button
+                              disabled={!puedeEditarUsuario(u) || u.id === perfilActual?.id}
                               onClick={() => toggleEstadoUsuario(u)}
                               className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-medium cursor-pointer ${
                                 u.activo
@@ -575,6 +595,7 @@ export default function UsuariosRoles() {
                               <input
                                 type="checkbox"
                                 checked={esGlobal}
+                                disabled={!puedeEditarRol(r) || !tienePermiso(fila.clave)}
                                 onChange={() => actualizarPermisoRol(r.id, fila.clave, true)}
                                 className="w-4 h-4 rounded accent-blue-600 cursor-pointer"
                               />
@@ -585,6 +606,7 @@ export default function UsuariosRoles() {
                               <input
                                 type="checkbox"
                                 checked={!esGlobal}
+                                disabled={!puedeEditarRol(r)}
                                 onChange={() => actualizarPermisoRol(r.id, fila.clave, false)}
                                 className="w-4 h-4 rounded accent-blue-600 cursor-pointer"
                               />
@@ -608,6 +630,7 @@ export default function UsuariosRoles() {
                           <input
                             type="checkbox"
                             checked={activo}
+                            disabled={!puedeEditarRol(r) || (!activo && !tienePermiso(fila.clave))}
                             onChange={(e) =>
                               actualizarPermisoRol(r.id, fila.clave, e.target.checked)
                             }
@@ -702,12 +725,12 @@ export default function UsuariosRoles() {
                   <input
                     type="password"
                     required
-                    minLength={6}
+                    minLength={8}
                     value={formUsuario.password}
                     onChange={(e) =>
                       setFormUsuario({ ...formUsuario, password: e.target.value })
                     }
-                    placeholder="Mínimo 6 caracteres"
+                    placeholder="Mínimo 8 caracteres"
                     className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-600"
                   />
                 </div>
@@ -734,13 +757,14 @@ export default function UsuariosRoles() {
                 </label>
                 <select
                   required
+                  disabled={usuarioEditando?.id === perfilActual?.id}
                   value={formUsuario.rol_id}
                   onChange={(e) =>
                     setFormUsuario({ ...formUsuario, rol_id: e.target.value })
                   }
                   className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-blue-600"
                 >
-                  {roles.map((r) => (
+                  {rolesAsignables.map((r) => (
                     <option key={r.id} value={r.id}>
                       {r.nombre}
                     </option>
