@@ -84,6 +84,7 @@ export default function Prospectos() {
   const [modalEtapasAbierto, setModalEtapasAbierto] = useState(false);
   const [etapasEditables, setEtapasEditables] = useState(ETAPAS_DEFAULT);
   const [guardandoEtapas, setGuardandoEtapas] = useState(false);
+  const [etapasPlegadas, setEtapasPlegadas] = useState({});
 
   // Actualizar el tablero sin sobrescribir el borrador del formulario.
   useEffect(() => {
@@ -383,6 +384,7 @@ export default function Prospectos() {
             type="button"
             onClick={() => {
               setEtapasEditables(JSON.parse(JSON.stringify(etapas)));
+              setEtapasPlegadas({});
               setMensaje({ tipo: '', texto: '' });
               setModalEtapasAbierto(true);
             }}
@@ -978,73 +980,35 @@ export default function Prospectos() {
         </div>
       )}
 
-      {/* ==================== MODAL CONFIGURAR ETAPAS DEL FLUJO ==================== */}
+      {/* Configuración de etapas */}
       {modalEtapasAbierto && configura && (
         <div className="fixed inset-0 bg-slate-900/60 z-40 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-2xl w-full shadow-2xl max-h-[90vh] overflow-y-auto">
-            <div className="bg-slate-900 px-6 py-4 flex items-center justify-between text-white">
-              <h3 className="font-bold text-sm">Personalizar Etapas de Flujo Kanban</h3>
-              <button
-                type="button"
-                onClick={() => setModalEtapasAbierto(false)}
-                className="text-slate-400 hover:text-white cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
+          <div role="dialog" aria-modal="true" aria-label="Configuración del flujo comercial" className="bg-white rounded-2xl max-w-3xl w-full shadow-2xl max-h-[90dvh] flex flex-col overflow-hidden">
+            <div className="bg-slate-900 px-6 py-5 flex items-center justify-between text-white shrink-0">
+              <div className="flex items-center gap-3"><div className="p-3 rounded-xl bg-blue-600"><Settings className="w-5 h-5"/></div><div><h3 className="font-bold text-lg">Configuración del flujo comercial</h3><p className="text-xs text-slate-300 mt-1">Organiza las etapas y sus requisitos de avance.</p></div></div>
+              <button type="button" aria-label="Cerrar" disabled={guardandoEtapas} onClick={()=>setModalEtapasAbierto(false)} className="p-2 rounded-lg hover:bg-slate-800"><X className="w-5 h-5"/></button>
             </div>
-
-            <form onSubmit={handleGuardarEtapas} onKeyDown={e => {
-              if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.preventDefault();
-            }} className="p-6 space-y-4">
-{mensaje.tipo==='error' && <p className="text-red-700 text-sm">{mensaje.texto}</p>}
-              <div className="space-y-3">
-                {etapasEditables.map((et,idx)=><div key={et.id} className="border border-slate-200 rounded-xl p-3 space-y-3">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <input aria-label="Color de etapa" type="color" value={et.color || '#64748b'} onChange={e=>editarEtapa(idx,{color:e.target.value})}/>
-                    <input required value={et.nombre} onChange={e=>editarEtapa(idx,{nombre:e.target.value})} className="flex-1 min-w-32 border rounded-lg p-2 text-sm"/>
-                    <button type="button" disabled={idx===0} onClick={()=>reordenar(idx,-1)} className="px-2 border rounded">↑</button><button type="button" disabled={idx===etapasEditables.length-1} onClick={()=>reordenar(idx,1)} className="px-2 border rounded">↓</button>
-                    <button type="button" disabled={etapasEditables.length===1 || prospectos.some(p=>p.etapa===et.id)} onClick={()=>setEtapasEditables(prev=>prev.filter(x=>x.id!==et.id))} className="text-red-600 disabled:opacity-30">Eliminar</button>
+            <form onSubmit={handleGuardarEtapas} onKeyDown={e=>{if(e.key==='Enter' && e.target.tagName==='INPUT')e.preventDefault();}} className="flex flex-col min-h-0 flex-1">
+              <div className="overflow-y-auto min-h-0 p-5 sm:p-6 space-y-4 bg-slate-50">
+                <div className="flex flex-wrap gap-2 text-xs font-semibold"><span className="rounded-full bg-blue-100 text-blue-800 px-3 py-1.5">{etapasEditables.length} etapas</span><span className="rounded-full bg-slate-200 text-slate-700 px-3 py-1.5">{etapasEditables.reduce((n,e)=>n+(e.requisitos||[]).length,0)} requisitos</span></div>
+                {mensaje.tipo==='error' && <p role="alert" className="rounded-lg bg-red-50 border border-red-200 p-3 text-red-700 text-sm">{mensaje.texto}</p>}
+                {etapasEditables.map((et,idx)=><div key={et.id} className="border border-slate-200 rounded-xl bg-white shadow-sm overflow-hidden">
+                  <div className="p-4 flex flex-wrap items-center gap-3 border-l-4" style={{borderLeftColor:et.color||'#64748b'}}>
+                    <span className="bg-slate-100 rounded-lg px-2.5 py-2 text-xs font-bold text-slate-600">{String(idx+1).padStart(2,'0')}</span>
+                    <input aria-label="Color de etapa" type="color" value={et.color||'#64748b'} onChange={e=>editarEtapa(idx,{color:e.target.value})} className="w-9 h-9 rounded-lg cursor-pointer border border-slate-200 p-1"/>
+                    <div className="flex-1 min-w-36"><label className="block text-[10px] uppercase font-bold text-slate-500 mb-1">Nombre de etapa</label><input required value={et.nombre} onChange={e=>editarEtapa(idx,{nombre:e.target.value})} className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm font-semibold focus:ring-2 focus:ring-blue-500 outline-none"/></div>
+                    <div className="flex items-center gap-1"><button type="button" title="Subir etapa" disabled={idx===0} onClick={()=>reordenar(idx,-1)} className="p-2 border border-slate-200 rounded-lg hover:bg-slate-50 disabled:opacity-30">↑</button><button type="button" title="Bajar etapa" disabled={idx===etapasEditables.length-1} onClick={()=>reordenar(idx,1)} className="p-2 border border-slate-200 rounded-lg hover:bg-slate-50 disabled:opacity-30">↓</button><button type="button" disabled={etapasEditables.length===1||prospectos.some(p=>p.etapa===et.id)} onClick={()=>setEtapasEditables(prev=>prev.filter(x=>x.id!==et.id))} className="p-2 text-xs font-semibold text-red-600 hover:bg-red-50 rounded-lg disabled:opacity-30">Eliminar</button></div>
                   </div>
-                  {(et.requisitos || []).map((r,j)=><div key={r.id} className="flex flex-wrap items-center gap-2"><input required placeholder="Nombre del requisito" value={r.nombre} onChange={e=>editarEtapa(idx,{requisitos:et.requisitos.map((x,k)=>k===j?{...x,nombre:e.target.value}:x)})} className="flex-1 min-w-32 border rounded p-2 text-sm"/><label className="text-xs flex gap-1"><input type="checkbox" checked={r.obligatorio} onChange={e=>editarEtapa(idx,{requisitos:et.requisitos.map((x,k)=>k===j?{...x,obligatorio:e.target.checked}:x)})}/>Obligatorio</label><button type="button" className="text-red-600" onClick={()=>editarEtapa(idx,{requisitos:et.requisitos.filter(x=>x.id!==r.id)})}>Quitar</button></div>)}
-                  <button type="button" className="text-blue-600 text-xs font-semibold" onClick={()=>editarEtapa(idx,{requisitos:[...(et.requisitos || []),{id:crypto.randomUUID(),nombre:'',obligatorio:false}]})}>+ Agregar requisito</button>
+                  <button type="button" aria-expanded={!etapasPlegadas[et.id]} onClick={()=>setEtapasPlegadas(prev=>({...prev,[et.id]:!prev[et.id]}))} className="w-full flex items-center justify-between px-4 py-3 bg-slate-50 border-y border-slate-100 text-xs font-semibold text-slate-700"><span>Requisitos de avance · {(et.requisitos||[]).length}</span><span>{etapasPlegadas[et.id]?'Mostrar +':'Ocultar −'}</span></button>
+                  <div className={etapasPlegadas[et.id]?'hidden':'p-4 space-y-3'}>
+                    {!(et.requisitos||[]).length && <p className="text-xs text-slate-500">Sin requisitos configurados.</p>}
+                    {(et.requisitos||[]).map((r,j)=><div key={r.id} className="flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 p-2.5"><input required={!etapasPlegadas[et.id]} placeholder="Nombre del requisito" value={r.nombre} onChange={e=>editarEtapa(idx,{requisitos:et.requisitos.map((x,k)=>k===j?{...x,nombre:e.target.value}:x)})} className="flex-1 min-w-36 border border-slate-200 rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500"/><label className="flex items-center gap-2 text-xs font-semibold text-slate-600"><input type="checkbox" checked={r.obligatorio} onChange={e=>editarEtapa(idx,{requisitos:et.requisitos.map((x,k)=>k===j?{...x,obligatorio:e.target.checked}:x)})} className="accent-blue-600"/>Obligatorio</label><button type="button" className="text-red-600 text-xs font-semibold p-2 hover:bg-red-50 rounded-lg" onClick={()=>editarEtapa(idx,{requisitos:et.requisitos.filter(x=>x.id!==r.id)})}>Quitar</button></div>)}
+                    <button type="button" className="inline-flex items-center gap-1.5 text-blue-700 text-xs font-semibold rounded-lg bg-blue-50 px-3 py-2 hover:bg-blue-100" onClick={()=>editarEtapa(idx,{requisitos:[...(et.requisitos||[]),{id:crypto.randomUUID(),nombre:'',obligatorio:false}]})}><Plus className="w-4 h-4"/> Agregar requisito</button>
+                  </div>
                 </div>)}
+                <button type="button" onClick={()=>setEtapasEditables(prev=>[...prev,{id:crypto.randomUUID(),color:'#64748b',requisitos:[],nombre:`${prev.length+1}. Nueva etapa`}])} className="w-full flex items-center justify-center gap-2 border-2 border-dashed border-blue-200 rounded-xl p-4 text-blue-700 text-sm font-semibold hover:bg-blue-50"><Plus className="w-4 h-4"/> Agregar etapa</button>
               </div>
-
-              <button
-                type="button"
-                onClick={() =>
-                  setEtapasEditables([
-                    ...etapasEditables,
-                    {
-                      id: crypto.randomUUID(),
-                      color: "#64748b", requisitos: [],
-                      nombre: `${etapasEditables.length + 1}. Nueva etapa`,
-                    },
-                  ])
-                }
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 hover:underline cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                Agregar etapa
-              </button>
-
-              <div className="pt-3 flex justify-end gap-2.5 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setModalEtapasAbierto(false)}
-                  className="px-4 py-2 rounded-lg border border-slate-300 text-xs font-medium text-slate-700 cursor-pointer"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={guardandoEtapas}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold cursor-pointer"
-                >
-                  {guardandoEtapas && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  Guardar etapas
-                </button>
-              </div>
+              <div className="shrink-0 p-4 sm:px-6 flex justify-end gap-3 border-t border-slate-200 bg-white"><button type="button" disabled={guardandoEtapas} onClick={()=>setModalEtapasAbierto(false)} className="px-4 py-2.5 rounded-lg border border-slate-300 text-sm font-medium text-slate-700">Cancelar</button><button type="submit" disabled={guardandoEtapas} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold disabled:opacity-50">{guardandoEtapas&&<Loader2 className="w-4 h-4 animate-spin"/>}Guardar etapas</button></div>
             </form>
           </div>
         </div>

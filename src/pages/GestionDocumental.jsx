@@ -175,6 +175,7 @@ export default function GestionDocumental() {
     e.preventDefault(); if(ocupado)return; setOcupado(true);setErrorModal('');
     try {
       const {doc,accion,motivo,file,descripcion,tipo}=edicion;
+      await verificarExpedienteActivo(doc.expediente_id);
       const payload={descripcion,tipo_documento:tipo,motivo_cambio:null};
       if(accion==='eliminar'){payload.eliminado=true;payload.motivo_eliminacion=motivo;}
       if(accion==='retirar'){payload.archivo_url=null;payload.estado='Pendiente';payload.motivo_cambio=motivo;}
@@ -276,10 +277,18 @@ export default function GestionDocumental() {
     }
   };
 
+  const mensajeArchivado = 'Este expediente se encuentra archivado. Debes restaurarlo antes de añadir o modificar documentos.';
+  const verificarExpedienteActivo = async (id) => {
+    const {data,error} = await supabase.from('expedientes').select('archivado').eq('id',id).eq('agencia_id',agencia.id).single();
+    if(error) throw error;
+    if(data.archivado) throw new Error(mensajeArchivado);
+  };
+
   // Subir documento a Storage y registrar en documentos_expediente
   const subirDocumentoAExpediente = async (expId) => {
     if (!archivoDoc || !expId || !agencia?.id) throw new Error('Selecciona un archivo y un expediente válido.');
 
+    await verificarExpedienteActivo(expId);
     const tamanoMaxBytes = 10 * 1024 * 1024;
     if (archivoDoc.size > tamanoMaxBytes) {
       throw new Error('El archivo supera el límite permitido de 10 MB.');
@@ -418,6 +427,7 @@ export default function GestionDocumental() {
     e.preventDefault();
     if (!expedienteActual?.id || !archivoDoc) return;
     setSubiendoDoc(true);
+    setErrorModal('');
     try {
       await subirDocumentoAExpediente(expedienteActual.id);
       setArchivoDoc(null);
@@ -426,7 +436,7 @@ export default function GestionDocumental() {
       await cargarTodo();
       setMensaje({ tipo: 'exito', texto: 'Documento adjuntado al expediente.' });
     } catch (err) {
-      setMensaje({ tipo: 'error', texto: err.message });
+      setErrorModal(err.message);
     } finally {
       setSubiendoDoc(false);
     }
@@ -1078,9 +1088,9 @@ export default function GestionDocumental() {
 
                       <button
                         type="button"
-                        disabled={expedienteActual.archivado}
-                        onClick={() => { setArchivoDoc(null); setDescripcionDoc(''); setRequisitoCarga(''); setModalSubirDocAbierto(true); }}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer"
+                        aria-disabled={expedienteActual.archivado}
+                        onClick={() => { if(expedienteActual.archivado) return; setErrorModal(''); setArchivoDoc(null); setDescripcionDoc(''); setRequisitoCarga(''); setModalSubirDocAbierto(true); }}
+                        className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-white text-xs font-semibold ${expedienteActual.archivado ? 'bg-slate-400 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-700 cursor-pointer'}`}
                       >
                         <Upload className="w-3.5 h-3.5" />
                         Cargar documentos
@@ -1088,6 +1098,7 @@ export default function GestionDocumental() {
                     </div>
                   </div>
 
+                  {expedienteActual.archivado && <div role="alert" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"><strong>Expediente archivado.</strong> {mensajeArchivado}</div>}
                   <div className="overflow-x-auto border border-slate-200 rounded-xl">
                     <table className="w-full text-left border-collapse text-sm">
                       <thead>
@@ -1425,6 +1436,7 @@ export default function GestionDocumental() {
             </div>
 
             <form onSubmit={handleSubirDocDesdeDetalle} className="p-6 space-y-4">
+              {errorModal && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{errorModal}</p>}
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Tipo de documento *

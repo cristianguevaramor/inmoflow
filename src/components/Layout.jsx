@@ -73,7 +73,7 @@ export default function Layout() {
   ].filter((item) => item.visible);
 
   return (
-    <div className="min-h-screen bg-slate-100 flex">
+    <div className="h-dvh overflow-hidden bg-slate-100 flex">
       {/* Overlay móvil */}
       {menuAbierto && (
         <div
@@ -84,7 +84,7 @@ export default function Layout() {
 
       {/* Sidebar con estilo corporativo fijo para el panel interno */}
       <aside
-        className={`fixed lg:static inset-y-0 left-0 z-30 w-64 bg-slate-900 text-white flex flex-col transition-transform duration-200 ${
+        className={`fixed lg:static inset-y-0 left-0 z-30 w-64 shrink-0 h-full bg-slate-900 text-white flex flex-col transition-transform duration-200 ${
           menuAbierto ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         }`}
       >
@@ -169,8 +169,8 @@ export default function Layout() {
       </aside>
 
       {/* Contenedor Principal */}
-      <div className="flex-1 flex flex-col min-w-0">
-        <header className="bg-white border-b border-slate-200 px-4 lg:px-8 h-16 flex items-center justify-between sticky top-0 z-10">
+      <div className="flex-1 flex flex-col min-w-0 min-h-0">
+        <header className="bg-white border-b border-slate-200 px-4 lg:px-8 h-16 shrink-0 flex items-center justify-between z-10">
           <button
             onClick={() => setMenuAbierto(true)}
             className="lg:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100"
@@ -190,8 +190,8 @@ export default function Layout() {
           </div>
         </header>
 
-        <main className="flex-1 p-4 lg:p-8 max-w-7xl w-full mx-auto">
-          <Outlet />
+        <main className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
+          <div className="p-4 lg:p-8 max-w-7xl w-full mx-auto"><Outlet /></div>
         </main>
       </div>
     </div>
