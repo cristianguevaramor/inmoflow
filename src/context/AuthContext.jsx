@@ -8,6 +8,7 @@ import {
 } from 'react';
 import { supabase } from '../lib/supabaseClient';
 
+export const PREFERENCIAS_BASE = {tema:'claro',color_acento:'#2563EB',menu_contraido:false,densidad_tablas:'comoda',modulo_inicio:'dashboard'};
 const AuthContext = createContext({});
 
 const ALIAS_PERMISOS = {
@@ -21,13 +22,17 @@ const ALIAS_PERMISOS = {
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [perfil, setPerfil] = useState(null);
+  const [preferencias, setPreferencias] = useState(PREFERENCIAS_BASE);
+  const [errorPreferencias, setErrorPreferencias] = useState('');
   const [loading, setLoading] = useState(true);
 
   const usuarioActualRef = useRef(null);
   const solicitudRef = useRef(0);
+  const revisionPreferencias = useRef(0);
 
   const cargarPerfilCompleto = async (userId) => {
     const solicitud = ++solicitudRef.current;
+    const revision = revisionPreferencias.current;
 
     try {
       const { data, error } = await supabase
@@ -47,6 +52,7 @@ export function AuthProvider({ children }) {
             texto_banner,
             telefono_contacto,
             correo_contacto,
+            nombre_administrativo, logo_administrativo_url, correo_administrativo, telefono_administrativo,
             etapas_kanban
           ),
           rol:roles!perfiles_rol_agencia_fkey (
@@ -59,6 +65,11 @@ export function AuthProvider({ children }) {
         .single();
 
       if (error) throw error;
+      const pref = await supabase.from('preferencias_usuario').select('tema,color_acento,menu_contraido,densidad_tablas,modulo_inicio').eq('usuario_id',userId).maybeSingle();
+      if (solicitud === solicitudRef.current && usuarioActualRef.current === userId) {
+        setErrorPreferencias(pref.error?.message || '');
+        if (!pref.error && revision === revisionPreferencias.current) setPreferencias({...PREFERENCIAS_BASE,...pref.data});
+      }
 
       if (
         solicitud === solicitudRef.current &&
@@ -122,6 +133,8 @@ export function AuthProvider({ children }) {
         usuarioActualRef.current = nuevoId;
 
         setPerfil(null);
+        setPreferencias(PREFERENCIAS_BASE);
+        setErrorPreferencias('');
         setLoading(true);
 
         temporizador = setTimeout(() => {
@@ -202,6 +215,14 @@ export function AuthProvider({ children }) {
     }
   };
 
+  const guardarPreferencias = async (cambios) => {
+    const id = usuarioActualRef.current;
+    if (!id || perfil?.id !== id || perfil?.activo !== true) throw new Error('Sesión no habilitada');
+    const siguiente = {...preferencias,...cambios};
+    const {data,error} = await supabase.from('preferencias_usuario').upsert({...siguiente,usuario_id:id}).select('tema,color_acento,menu_contraido,densidad_tablas,modulo_inicio').single();
+    if (error) throw error;
+    if (usuarioActualRef.current === id) { revisionPreferencias.current++; setPreferencias(data); setErrorPreferencias(''); }
+  };
   return (
     <AuthContext.Provider
       value={{
@@ -213,7 +234,7 @@ export function AuthProvider({ children }) {
         iniciarSesion,
         cerrarSesion,
         tienePermiso,
-        recargarPerfil,
+        recargarPerfil, preferencias, guardarPreferencias, errorPreferencias,
       }}
     >
       {children}

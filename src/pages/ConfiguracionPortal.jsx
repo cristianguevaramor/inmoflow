@@ -48,7 +48,7 @@ export default function ConfiguracionPortal() {
         logo_url: agencia.logo_url || '',
       });
     }
-  }, [agencia]);
+  }, [agencia?.id]);
 
   const normalizarSlug = (valor) =>
     valor
@@ -110,11 +110,10 @@ export default function ConfiguracionPortal() {
         throw new Error('El identificador único (slug) no puede estar vacío.');
       }
 
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from('agencias')
         .update({
           nombre: form.nombre.trim(),
-          slug: slugLimpio,
           telefono_contacto: form.telefono_contacto.trim(),
           correo_contacto: form.correo_contacto.trim(),
           color_primario: form.color_primario,
@@ -122,9 +121,10 @@ export default function ConfiguracionPortal() {
           texto_banner: form.texto_banner.trim(),
           logo_url: form.logo_url,
         })
-        .eq('id', agencia.id);
+        .eq('id', agencia.id).select('id').single();
 
       if (error) throw error;
+      if (!data) throw new Error('No se pudo actualizar la agencia');
 
       await recargarPerfil();
       setForm((prev) => ({ ...prev, slug: slugLimpio }));
@@ -224,9 +224,7 @@ export default function ConfiguracionPortal() {
                   type="text"
                   required
                   value={form.slug}
-                  onChange={(e) =>
-                    setForm({ ...form, slug: normalizarSlug(e.target.value) })
-                  }
+                  readOnly
                   placeholder="mi-inmobiliaria"
                   className="w-full px-3 py-2 text-sm outline-none"
                 />
@@ -369,7 +367,7 @@ export default function ConfiguracionPortal() {
               </div>
 
               {/* Simulador visual exclusivo del Portal Público */}
-              <div className="rounded-xl border border-slate-200 overflow-hidden shadow-xs">
+              <div className="inmo-public-preview rounded-xl border border-slate-200 overflow-hidden shadow-xs">
                 <div className="px-3 py-1.5 bg-slate-100 border-b border-slate-200 flex items-center justify-between text-[11px] font-medium text-slate-600">
                   <span className="inline-flex items-center gap-1.5">
                     <Eye className="w-3.5 h-3.5 text-blue-600" />

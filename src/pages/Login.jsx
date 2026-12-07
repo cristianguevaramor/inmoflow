@@ -19,7 +19,7 @@ export default function Login() {
 
     try {
       await iniciarSesion(email, password);
-      navigate('/dashboard');
+      navigate('/', { replace: true });
     } catch (err) {
       setError('Credenciales inválidas o usuario inactivo. Verifique sus datos.');
     } finally {

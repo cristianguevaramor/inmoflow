@@ -27,6 +27,7 @@ const PERMISOS_DEFAULT = {
   configurar_portal_web: false,
   configurar_flujos_kanban: false,
   configurar_flujos_documentales: false,
+  configurar_agencia: false,
   gestionar_usuarios_roles: false,
 };
 
@@ -346,6 +347,7 @@ export default function UsuariosRoles() {
     { clave: 'configurar_portal_web', label: 'Configurar Portal Web (/p/slug)' },
     { clave: 'configurar_flujos_kanban', label: 'Configurar flujos Kanban' },
     { clave: 'configurar_flujos_documentales', label: 'Configurar flujos documentales' },
+    { clave: 'configurar_agencia', label: 'Configurar identidad administrativa' },
     { clave: 'gestionar_usuarios_roles', label: 'Gestionar usuarios y roles' },
   ];
 

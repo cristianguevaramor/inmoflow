@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import Configuracion from './pages/Configuracion';
 import Login from './pages/Login';
 import Layout from './components/Layout';
 import { Loader2 } from 'lucide-react';
@@ -52,6 +53,13 @@ function ModuloEnConstruccion({ titulo, descripcion }) {
   );
 }
 
+function InicioPreferido() {
+  const { preferencias, tienePermiso } = useAuth();
+  const m = preferencias.modulo_inicio;
+  const permiso = {'configuracion-portal':'configurar_portal_web','usuarios-roles':'gestionar_usuarios_roles'}[m];
+  return <Navigate to={'/'+(permiso && !tienePermiso(permiso) ? 'dashboard' : m)} replace />;
+}
+function AccesoModulo({permiso,children}) { const {tienePermiso}=useAuth(); return tienePermiso(permiso)?children:<Navigate to="/dashboard" replace/>; }
 export default function App() {
   return (
     <AuthProvider>
@@ -70,7 +78,7 @@ export default function App() {
               </RutaProtegida>
             }
           >
-            <Route index element={<Navigate to="/dashboard" replace />} />
+            <Route index element={<InicioPreferido />} />
             <Route
               path="dashboard"
               element={<Dashboard />}
@@ -97,12 +105,13 @@ export default function App() {
             
             <Route
               path="configuracion-portal"
-              element={<ConfiguracionPortal />}
+              element={<AccesoModulo permiso="configurar_portal_web"><ConfiguracionPortal /></AccesoModulo>}
             />
             <Route
               path="usuarios-roles"
-              element={<UsuariosRoles />}
+              element={<AccesoModulo permiso="gestionar_usuarios_roles"><UsuariosRoles /></AccesoModulo>}
             />
+            <Route path="configuracion" element={<Configuracion />} />
           </Route>
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>
