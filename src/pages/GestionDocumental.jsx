@@ -16,10 +16,25 @@ import {
   ChevronRight,
   Calendar,
   User,
+  Settings,
+  Plus,
+  Trash2,
+  Save,
 } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 import { useAuth } from '../context/AuthContext';
 
+const tipoContractual = tipo => ['Contrato de arrendamiento', 'Compraventa', 'Corretaje'].includes(tipo);
+const hoyContractual = () => new Intl.DateTimeFormat('en-CA', {timeZone:'America/Bogota',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+const vigenciaContrato = c => {
+  if (c.estado === 'Finalizado') return 'Finalizado';
+  const hoy = hoyContractual();
+  if (c.fecha_inicio > hoy) return 'Por iniciar';
+  if (!c.fecha_vencimiento) return 'Vigente';
+  const dias = (Date.parse(c.fecha_vencimiento)-Date.parse(hoy))/86400000;
+  return dias < 0 ? 'Vencido' : dias <= 30 ? 'Por vencer' : 'Vigente';
+};
+const monedaContrato = v => new Intl.NumberFormat('es-CO',{style:'currency',currency:'COP',maximumFractionDigits:2}).format(v);
 const TIPOS_DOCUMENTO = [
   'Cédula de arrendatario',
   'Estudios de arrendamiento',
@@ -30,7 +45,17 @@ const TIPOS_DOCUMENTO = [
 ];
 
 export default function GestionDocumental() {
-  const { agencia, perfil } = useAuth();
+  const { agencia, perfil, tienePermiso } = useAuth();
+  const [config, setConfig] = useState(null);
+  const [configActual, setConfigActual] = useState({plantillas_documentales: [], motivos_archivo: []});
+  const [archivoModal, setArchivoModal] = useState(null);
+  const [edicion, setEdicion] = useState(null);
+  const [histDoc, setHistDoc] = useState(null);
+  const [versiones, setVersiones] = useState([]);
+  const [errorModal, setErrorModal] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  const [mostrarEliminados, setMostrarEliminados] = useState(false);
+  const [requisitoCarga, setRequisitoCarga] = useState('');
 
   // Subvistas principales: 'crear' | 'consultar' | 'archivados' | 'detalle'
   const [vista, setVista] = useState('consultar');
@@ -44,6 +69,10 @@ export default function GestionDocumental() {
   const [clientesCatalogo, setClientesCatalogo] = useState([]);
   const [inmueblesCatalogo, setInmueblesCatalogo] = useState([]);
   const [contratosCatalogo, setContratosCatalogo] = useState([]);
+  const [historialContratos, setHistorialContratos] = useState([]);
+  const [formContrato, setFormContrato] = useState(null);
+  const [guardandoContrato, setGuardandoContrato] = useState(false);
+  const [errorContrato, setErrorContrato] = useState('');
 
   // Wizard de creación de expediente (Pasos 1, 2 y 3)
   const [pasoWizard, setPasoWizard] = useState(1);
@@ -52,7 +81,8 @@ export default function GestionDocumental() {
   const [expedienteWizardId, setExpedienteWizardId] = useState(null);
 
   const [formExpediente, setFormExpediente] = useState({
-    tipo: 'Contrato de arrendamiento',
+    plantilla_id: '',
+      tipo: 'Contrato de arrendamiento',
     referencia: '',
     cliente_nombre: '',
     prospecto_id: '',
@@ -90,7 +120,7 @@ export default function GestionDocumental() {
     if (!agencia?.id) return;
     setCargando(true);
     try {
-      const [resExp, resDocs, resHist, resProsp, resInm, resCont] = await Promise.all([
+      const [resExp, resDocs, resHist, resProsp, resInm, resCont, resConfig, resHistCont] = await Promise.all([
         supabase
           .from('expedientes')
           .select('*')
@@ -108,17 +138,22 @@ export default function GestionDocumental() {
           .order('created_at', { ascending: false }),
         supabase.from('prospectos').select('id, nombre_cliente, inmueble_id').eq('agencia_id', agencia.id),
         supabase.from('inmuebles').select('id, titulo, direccion, codigo').eq('agencia_id', agencia.id),
-        supabase.from('contratos').select('id, tipo_contrato, nombre_arrendatario_comprador, fecha_inicio, inmueble_id').eq('agencia_id', agencia.id),
+        supabase.from('contratos').select('*').eq('agencia_id', agencia.id),
+        supabase.from('agencias').select('plantillas_documentales,motivos_archivo').eq('id', agencia.id).single(),
+        supabase.from('historial_contratos').select('*').eq('agencia_id', agencia.id).order('created_at',{ascending:false}),
       ]);
 
-      const fallo = [resExp, resDocs, resHist, resProsp, resInm, resCont].find(r => r.error);
+      const fallo = [resExp, resDocs, resHist, resProsp, resInm, resCont, resConfig, resHistCont].find(r => r.error);
       if (fallo) throw fallo.error;
+      setConfigActual(resConfig.data);
+      setExpedienteActual(prev => prev ? resExp.data.find(e => e.id === prev.id) || null : null);
       setExpedientes(resExp.error ? [] : resExp.data || []);
       setDocumentos(resDocs.error ? [] : resDocs.data || []);
       setHistorial(resHist.error ? [] : resHist.data || []);
       setClientesCatalogo(resProsp.error ? [] : resProsp.data || []);
       setInmueblesCatalogo(resInm.error ? [] : resInm.data || []);
-      setContratosCatalogo(resCont.error ? [] : resCont.data || []);
+      setContratosCatalogo(resCont.data || []);
+      setHistorialContratos(resHistCont.data || []);
     } catch (err) {
       setMensaje({ tipo: 'error', texto: `Error al cargar gestión documental: ${err.message}` });
     } finally {
@@ -131,13 +166,36 @@ export default function GestionDocumental() {
   }, [agencia?.id, perfil?.id]);
 
 
+  const consultarHistDoc = async doc => {
+    setErrorModal(''); setHistDoc(doc); setVersiones([]);
+    const {data,error}=await supabase.from('versiones_documentos').select('*').eq('documento_id',doc.id).order('version',{ascending:false});
+    if(error) setErrorModal(error.message); else setVersiones(data||[]);
+  };
+  const guardarEdicion = async e => {
+    e.preventDefault(); if(ocupado)return; setOcupado(true);setErrorModal('');
+    try {
+      const {doc,accion,motivo,file,descripcion,tipo}=edicion;
+      const payload={descripcion,tipo_documento:tipo,motivo_cambio:null};
+      if(accion==='eliminar'){payload.eliminado=true;payload.motivo_eliminacion=motivo;}
+      if(accion==='retirar'){payload.archivo_url=null;payload.estado='Pendiente';payload.motivo_cambio=motivo;}
+      if(accion==='reemplazar'){
+        if(!file||file.size>10*1024*1024)throw new Error('Selecciona un archivo de máximo 10 MB');
+        const ruta=`${agencia.id}/${doc.expediente_id}/${crypto.randomUUID()}.${file.name.split('.').pop().replace(/[^a-zA-Z0-9]/g,'')||'bin'}`;
+        const {error}=await supabase.storage.from('expedientes-docs').upload(ruta,file,{upsert:false});if(error)throw error;
+        Object.assign(payload,{archivo_url:ruta,nombre_archivo:file.name,estado:'Recibido',motivo_cambio:motivo||null});
+      }
+      const {error}=await supabase.from('documentos_expediente').update(payload).eq('id',doc.id).select('id').single();if(error)throw error;
+      setEdicion(null);await cargarTodo();
+    }catch(err){setErrorModal(err.message);}finally{setOcupado(false);}
+  };
+  const guardarConfig=async e=>{e.preventDefault();if(ocupado)return;setOcupado(true);setErrorModal('');try{const {error}=await supabase.from('agencias').update(config).eq('id',agencia.id).select('id').single();if(error)throw error;setConfig(null);await cargarTodo();}catch(err){setErrorModal(err.message);}finally{setOcupado(false);}};
+  const cambiarPlantilla=(i,patch)=>setConfig(c=>({...c,plantillas_documentales:c.plantillas_documentales.map((p,j)=>i===j?{...p,...patch}:p)}));
+  const cambiarRequisito=(i,j,patch)=>cambiarPlantilla(i,{requisitos:config.plantillas_documentales[i].requisitos.map((r,k)=>j===k?{...r,...patch}:r)});
   // KPIs superiores
   const kpis = useMemo(() => {
     const activos = expedientes.filter((e) => !e.archivado);
     const archivados = expedientes.filter((e) => e.archivado);
-    const contratosActivos = activos.filter((e) =>
-      (e.tipo || '').toLowerCase().includes('contrato')
-    ).length;
+    const contratosActivos = contratosCatalogo.filter(c => activos.some(e=>e.contrato_id===c.id) && ['Vigente','Por vencer'].includes(vigenciaContrato(c))).length;
     const porCompletar = activos.filter(
       (e) => (e.estado || '').toLowerCase() !== 'completado'
     ).length;
@@ -148,7 +206,7 @@ export default function GestionDocumental() {
       porCompletar,
       totalArchivados: archivados.length,
     };
-  }, [expedientes]);
+  }, [expedientes, contratosCatalogo]);
 
 
   // Iniciar asistente de creación
@@ -157,6 +215,7 @@ export default function GestionDocumental() {
     setExpedienteWizardId(null);
     setExpedienteCreadoNum('');
     setFormExpediente({
+      plantilla_id: '',
       tipo: 'Contrato de arrendamiento',
       referencia: '',
       cliente_nombre: '',
@@ -186,6 +245,7 @@ export default function GestionDocumental() {
         .insert({
           agencia_id: agencia.id,
           tipo: formExpediente.tipo,
+          plantilla_id: formExpediente.plantilla_id || null,
           referencia: formExpediente.referencia.trim(),
           cliente_nombre: formExpediente.cliente_nombre.trim(),
           prospecto_id: formExpediente.prospecto_id || null,
@@ -206,6 +266,8 @@ export default function GestionDocumental() {
       setExpedienteWizardId(data.id);
       setExpedienteCreadoNum(data.numero_expediente);
 
+      await cargarTodo();
+      setRequisitoCarga('');
       setPasoWizard(2);
     } catch (err) {
       setMensaje({ tipo: 'error', texto: `No se pudo crear el expediente: ${err.message}` });
@@ -230,7 +292,7 @@ export default function GestionDocumental() {
       .upload(rutaStorage, archivoDoc, { upsert: false });
     if (upError) throw upError;
 
-    const { error: dbError } = await supabase.from('documentos_expediente').insert({
+    const payload = {
       expediente_id: expId,
       agencia_id: agencia.id,
       tipo_documento: tipoDocSeleccionado,
@@ -238,7 +300,8 @@ export default function GestionDocumental() {
       archivo_url: rutaStorage,
       descripcion: descripcionDoc.trim(),
       estado: 'Recibido',
-    });
+    };
+    const {error: dbError} = requisitoCarga ? await supabase.from('documentos_expediente').update({nombre_archivo: payload.nombre_archivo, archivo_url: rutaStorage, descripcion: payload.descripcion, estado: 'Recibido', motivo_cambio: null}).eq('id', requisitoCarga).eq('expediente_id', expId).select('id').single() : await supabase.from('documentos_expediente').insert(payload);
 
     if (dbError) throw new Error(`Archivo cargado, pero no registrado: ${dbError.message}. Informa al administrador.`);
 
@@ -277,6 +340,7 @@ export default function GestionDocumental() {
 
   // Abrir vista de detalle de un expediente
   const abrirDetalleExpediente = (exp, pestanaInicial = 'general') => {
+    setFormContrato(null); setErrorContrato('');
     setExpedienteActual(exp);
     setTabDetalle(pestanaInicial);
     setBusquedaDocDetalle('');
@@ -302,12 +366,14 @@ export default function GestionDocumental() {
   };
 
   // Archivar o restaurar expediente
-  const toggleArchivarExpediente = async (exp, archivar) => {
+  const toggleArchivarExpediente = async (exp, archivar, datos = null) => {
+    if (archivar && !datos) { setErrorModal(''); setArchivoModal({exp, motivo: '', detalle: ''}); setMenuAccionId(null); return; }
     try {
       const { error } = await supabase
         .from('expedientes')
         .update({
           archivado: archivar,
+          ...(archivar ? {motivo_archivo_id: datos.motivo, observaciones_archivo: datos.detalle} : {}),
         })
         .eq('id', exp.id).select('id').single();
 
@@ -315,6 +381,7 @@ export default function GestionDocumental() {
 
 
       setMenuAccionId(null);
+      setArchivoModal(null);
       await cargarTodo();
       setMensaje({
         tipo: 'exito',
@@ -323,6 +390,7 @@ export default function GestionDocumental() {
           : `Expediente N° ${exp.numero_expediente} restaurado.`,
       });
     } catch (err) {
+      setErrorModal(err.message);
       setMensaje({ tipo: 'error', texto: err.message });
     }
   };
@@ -397,7 +465,7 @@ export default function GestionDocumental() {
   const docsExpedienteActual = useMemo(() => {
     if (!expedienteActual?.id) return [];
     return documentos
-      .filter((d) => d.expediente_id === expedienteActual.id)
+      .filter((d) => d.expediente_id === expedienteActual.id && (mostrarEliminados || !d.eliminado))
       .filter((d) => {
         const q = busquedaDocDetalle.toLowerCase();
         return (
@@ -406,12 +474,29 @@ export default function GestionDocumental() {
           d.nombre_archivo?.toLowerCase().includes(q)
         );
       });
-  }, [documentos, expedienteActual?.id, busquedaDocDetalle]);
+  }, [documentos, expedienteActual?.id, busquedaDocDetalle, mostrarEliminados]);
 
   const historialExpedienteActual = useMemo(() => {
     if (!expedienteActual?.id) return [];
-    return historial.filter((h) => h.expediente_id === expedienteActual.id);
-  }, [historial, expedienteActual?.id]);
+    return [...historial.filter(h => h.expediente_id === expedienteActual.id), ...historialContratos.filter(h=>h.contrato_id===expedienteActual.contrato_id).map(h=>({...h, contractual:true}))].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+  }, [historial, historialContratos, expedienteActual?.id, expedienteActual?.contrato_id]);
+
+  const contratoActual = contratosCatalogo.find(c=>c.id===expedienteActual?.contrato_id);
+  const abrirFormContrato = accion => {
+    setErrorContrato('');
+    setFormContrato({expId:expedienteActual.id, accion, inicio:contratoActual?.fecha_inicio || hoyContractual(), fin:contratoActual?.fecha_vencimiento || '', valor:contratoActual?.valor_canon_venta ?? ''});
+  };
+  const guardarContrato = async e => {
+    e.preventDefault(); if(guardandoContrato || !formContrato)return;
+    setGuardandoContrato(true);setErrorContrato('');
+    try {
+      const f=formContrato;
+      const {error}=await supabase.rpc('guardar_contrato_expediente',{p_expediente_id:f.expId,p_fecha_inicio:f.inicio||null,p_fecha_vencimiento:f.fin||null,p_valor:f.valor===''?null:f.valor,p_accion:f.accion});
+      if(error)throw error;
+      setFormContrato(null); await cargarTodo();
+      setMensaje({tipo:'exito',texto:'Información contractual guardada correctamente.'});
+    }catch(err){setErrorContrato(err.message);}finally{setGuardandoContrato(false);}
+  };
 
   const badgeEstado = (estado) => {
     const est = (estado || '').toLowerCase();
@@ -425,7 +510,8 @@ export default function GestionDocumental() {
     <div className="space-y-6">
       {/* Encabezado Superior */}
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">Control de Gestión Documental</h1>
+        <h1 className="text-2xl font-bold text-slate-900">Gestión Documental</h1>
+        {tienePermiso('configurar_flujos_documentales') && <button type="button" className="mt-3 inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-800 text-sm font-semibold cursor-pointer transition" onClick={()=>{setErrorModal('');setConfig(structuredClone(configActual));}}><Settings className="w-4 h-4"/> Configurar plantillas y motivos de archivo</button>}
         <p className="text-sm text-slate-500 mt-1">
           Administra expedientes digitales, carga de documentos soportados, archivo histórico y trazabilidad.
         </p>
@@ -461,7 +547,7 @@ export default function GestionDocumental() {
           <p className="text-2xl font-bold text-slate-900">
             {kpis.contratosActivos} contratos activos
           </p>
-          <p className="text-xs text-slate-500 mt-1">Expedientes de tipo contractual</p>
+          <p className="text-xs text-slate-500 mt-1">Contratos vigentes o próximos a vencer</p>
         </div>
 
         <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
@@ -576,10 +662,11 @@ export default function GestionDocumental() {
 
               {/* PASO 1: INFORMACIÓN BÁSICA */}
               {pasoWizard === 1 && (
-                <form onSubmit={handleGuardarPaso1} className="space-y-4 border-t border-slate-100 pt-5">
+                <form onSubmit={handleGuardarPaso1} className="space-y-5 border-t border-slate-200 pt-6">
                   <h3 className="text-sm font-bold uppercase tracking-wider text-slate-600">
                     Datos del expediente
                   </h3>
+                  <label className="block text-sm font-semibold text-slate-700">Plantilla documental<select className="block w-full mt-1.5 px-3.5 py-2.5 border border-slate-300 rounded-lg bg-white text-sm text-slate-800 outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-slate-100" value={formExpediente.plantilla_id} onChange={e=>setFormExpediente({...formExpediente,plantilla_id:e.target.value})}><option value="">Sin plantilla</option>{configActual.plantillas_documentales.map(p=><option key={p.id} value={p.id}>{p.nombre}</option>)}</select></label>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
@@ -596,6 +683,7 @@ export default function GestionDocumental() {
                       >
                         <option value="Contrato de arrendamiento">Contrato de arrendamiento</option>
                         <option value="Compraventa">Compraventa</option>
+                        <option value="Corretaje">Corretaje</option>
                         <option value="Inmueble">Inmueble</option>
                         <option value="Cliente">Cliente</option>
                         <option value="Empleado">Empleado</option>
@@ -642,16 +730,7 @@ export default function GestionDocumental() {
                         {inmueblesCatalogo.map(i => <option key={i.id} value={i.id}>{i.codigo} — {i.titulo || i.direccion}</option>)}
                       </select>
                     </div>
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">Contrato relacionado (opcional)</label>
-                      <select className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-600" value={formExpediente.contrato_id} onChange={e => {
-                        const ct = contratosCatalogo.find(x => x.id === e.target.value);
-                        setFormExpediente(f => ({ ...f, contrato_id: e.target.value, contrato_ref: ct ? `${ct.tipo_contrato} - ${ct.nombre_arrendatario_comprador} (${ct.fecha_inicio})` : '' }));
-                      }}>
-                        <option value="">Sin contrato relacionado</option>
-                        {contratosCatalogo.filter(ct => !formExpediente.inmueble_id || ct.inmueble_id === formExpediente.inmueble_id).map(ct => <option key={ct.id} value={ct.id}>{ct.tipo_contrato} - {ct.nombre_arrendatario_comprador} ({ct.fecha_inicio}) — {ct.id.slice(0,8)}</option>)}
-                      </select>
-                    </div>
+
                   </div>
 
                   {/* Barra de metadatos: Fecha, Responsable, Estado */}
@@ -722,7 +801,7 @@ export default function GestionDocumental() {
 
               {/* PASO 2: CARGA DE DOCUMENTOS */}
               {pasoWizard === 2 && (
-                <form onSubmit={handleGuardarPaso2} className="space-y-4 border-t border-slate-100 pt-5">
+                <form onSubmit={handleGuardarPaso2} className="space-y-5 border-t border-slate-200 pt-6">
                   <h3 className="text-sm font-bold uppercase tracking-wider text-slate-600">
                     Carga de documentos
                   </h3>
@@ -749,6 +828,7 @@ export default function GestionDocumental() {
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
                       Tipo de documento *
                     </label>
+                    <select className="block w-full mt-1.5 px-3.5 py-2.5 border border-slate-300 rounded-lg bg-white text-sm text-slate-800 outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-slate-100 mb-3" value={requisitoCarga} onChange={e=>setRequisitoCarga(e.target.value)}><option value="">Documento adicional</option>{documentos.filter(d=>d.expediente_id===(vista==='crear'?expedienteWizardId:expedienteActual?.id)&&!d.eliminado&&!d.archivo_url).map(d=><option key={d.id} value={d.id}>{d.tipo_documento} {d.obligatorio?'(obligatorio)':''}</option>)}</select>
                     <select
                       value={tipoDocSeleccionado}
                       onChange={(e) => setTipoDocSeleccionado(e.target.value)}
@@ -903,6 +983,7 @@ export default function GestionDocumental() {
               </div>
 
               {/* Tarjeta Datos de expedientes */}
+              {tabDetalle === 'general' && <>
               <div className="bg-slate-50 rounded-2xl border border-slate-200 p-5 grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
                 <div className="space-y-1.5">
                   <p>
@@ -919,12 +1000,7 @@ export default function GestionDocumental() {
                       {expedienteActual.inmueble_ref || '—'}
                     </strong>
                   </p>
-                  <p>
-                    <span className="text-slate-500">Contrato:</span>{' '}
-                    <strong className="text-slate-900">
-                      {expedienteActual.contrato_ref || '—'}
-                    </strong>
-                  </p>
+
                 </div>
 
                 <div className="space-y-1.5">
@@ -949,6 +1025,14 @@ export default function GestionDocumental() {
                 </div>
               </div>
 
+              {tipoContractual(expedienteActual.tipo) && <section className="rounded-2xl border border-slate-200 p-5 space-y-4">
+                <div className="flex flex-wrap justify-between items-center gap-3"><div><h3 className="font-bold text-slate-900">Información contractual</h3><p className="text-xs text-slate-500">El contrato firmado se adjunta en Documentos.</p></div>{contratoActual && <span className={`rounded-full px-3 py-1 text-xs font-semibold ${vigenciaContrato(contratoActual)==='Vencido'?'bg-red-50 text-red-700':vigenciaContrato(contratoActual)==='Por vencer'?'bg-amber-50 text-amber-800':'bg-slate-100 text-slate-700'}`}>{vigenciaContrato(contratoActual)}</span>}</div>
+                {contratoActual ? <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm bg-slate-50 rounded-xl p-4"><div><p className="text-slate-500">Inicio</p><strong>{contratoActual.fecha_inicio}</strong></div><div><p className="text-slate-500">Vencimiento</p><strong>{contratoActual.fecha_vencimiento || 'Sin vencimiento'}</strong></div><div><p className="text-slate-500">{contratoActual.tipo_contrato==='Arrendamiento'?'Canon mensual':'Valor contractual'}</p><strong>{monedaContrato(contratoActual.valor_canon_venta)}</strong></div></div> : <p className="text-sm text-slate-500">{expedienteActual.contrato_id?'Contrato vinculado no disponible para consulta.':!expedienteActual.inmueble_id?'Se requiere un inmueble relacionado para registrar información contractual.':'Aún no se ha registrado información contractual.'}</p>}
+                {!expedienteActual.archivado && expedienteActual.inmueble_id && (!expedienteActual.contrato_id || contratoActual) && contratoActual?.estado!=='Finalizado' && !formContrato && <div className="flex flex-wrap gap-2"><button type="button" onClick={()=>abrirFormContrato('guardar')} className="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-semibold">{contratoActual?'Editar información':'Registrar información contractual'}</button>{contratoActual?.fecha_vencimiento && <button type="button" onClick={()=>abrirFormContrato('renovar')} className="px-4 py-2 border rounded-lg text-sm font-semibold">Renovar contrato</button>}{contratoActual && <button type="button" onClick={()=>abrirFormContrato('finalizar')} className="px-4 py-2 border rounded-lg text-sm font-semibold">Finalizar contrato</button>}</div>}
+                {formContrato?.expId===expedienteActual.id && <form onSubmit={guardarContrato} className="space-y-4 border-t pt-4"><h4 className="font-semibold">{formContrato.accion==='finalizar'?'Confirmar finalización':formContrato.accion==='renovar'?'Renovar contrato':'Datos contractuales'}</h4>{formContrato.accion==='finalizar'?<p className="text-sm text-slate-600">El contrato quedará finalizado y no podrá editarse ni renovarse. Los documentos se conservan.</p>:<div className="grid grid-cols-1 sm:grid-cols-3 gap-3">{[['inicio','Fecha de inicio'],['fin','Fecha de vencimiento'],['valor',expedienteActual.tipo==='Contrato de arrendamiento'?'Canon mensual':'Valor contractual']].map(([k,label])=><label key={k} className="text-sm font-semibold text-slate-700">{label}<input className="block w-full mt-1 border border-slate-300 rounded-lg p-2 text-sm disabled:bg-slate-100" type={k==='valor'?'number':'date'} min={k==='valor'?'0.01':k==='fin'?formContrato.inicio:undefined} step={k==='valor'?'0.01':undefined} required={k!=='fin'||expedienteActual.tipo==='Contrato de arrendamiento'||formContrato.accion==='renovar'} disabled={guardandoContrato||(k==='inicio'&&formContrato.accion==='renovar')} value={formContrato[k]} onChange={e=>setFormContrato(f=>({...f,[k]:e.target.value}))}/></label>)}</div>}{errorContrato&&<p role="alert" className="text-sm text-red-700">{errorContrato}</p>}<div className="flex justify-end gap-2"><button type="button" disabled={guardandoContrato} onClick={()=>setFormContrato(null)} className="px-4 py-2 border rounded-lg text-sm">Cancelar</button><button disabled={guardandoContrato} className="px-4 py-2 bg-slate-900 text-white rounded-lg text-sm font-semibold">{guardandoContrato?'Guardando…':'Confirmar'}</button></div></form>}
+              </section>}
+              <div className="border rounded-xl p-4 text-sm">{(()=>{const ds=documentos.filter(d=>d.expediente_id===expedienteActual.id&&!d.eliminado);const ok=ds.filter(d=>d.estado==='Recibido'&&d.archivo_url).length;return <><strong>Progreso documental: {ok}/{ds.length}</strong><progress className="block w-full mt-2" max={ds.length||1} value={ok}/><p>Obligatorios pendientes: {ds.filter(d=>d.obligatorio&&(d.estado!=='Recibido'||!d.archivo_url)).length}</p></>})()}</div>
+              </>}
               {tabDetalle === 'historial' ? (
                 <div className="space-y-3">
                   {historialExpedienteActual.length === 0 ? (
@@ -962,6 +1046,7 @@ export default function GestionDocumental() {
                         <div>
                           <p className="font-semibold text-slate-900">{ev.titulo}</p>
                           <p className="text-xs text-slate-500">{ev.detalle}</p>
+                          {ev.contractual && ev.datos_anteriores && [['fecha_inicio','Inicio'],['fecha_vencimiento','Vencimiento'],['valor_canon_venta','Valor'],['estado','Estado']].filter(([k])=>ev.datos_anteriores[k]!==ev.datos_nuevos?.[k]).map(([k,label])=><p key={k} className="text-xs text-slate-600">{label}: {ev.datos_anteriores[k]??'—'} → {ev.datos_nuevos?.[k]??'—'}</p>)}
                         </div>
                         <div className="text-right text-xs text-slate-500 shrink-0">
                           <span className="block font-medium text-slate-700">
@@ -975,9 +1060,10 @@ export default function GestionDocumental() {
                 </div>
               ) : (
                 /* Sección Documentos asociados */
-                <div className="space-y-4">
+                tabDetalle === 'documentos' && <div className="space-y-4">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <h3 className="text-base font-bold text-slate-900">Documentos asociados</h3>
+                    <label className="text-xs"><input type="checkbox" checked={mostrarEliminados} onChange={e=>setMostrarEliminados(e.target.checked)}/> Mostrar eliminados</label>
                     <div className="flex items-center gap-2.5">
                       <div className="relative">
                         <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -993,7 +1079,7 @@ export default function GestionDocumental() {
                       <button
                         type="button"
                         disabled={expedienteActual.archivado}
-                        onClick={() => { setArchivoDoc(null); setDescripcionDoc(''); setModalSubirDocAbierto(true); }}
+                        onClick={() => { setArchivoDoc(null); setDescripcionDoc(''); setRequisitoCarga(''); setModalSubirDocAbierto(true); }}
                         className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer"
                       >
                         <Upload className="w-3.5 h-3.5" />
@@ -1026,7 +1112,7 @@ export default function GestionDocumental() {
                                 <p className="font-semibold text-slate-900">
                                   {doc.tipo_documento}
                                 </p>
-                                <p className="text-xs text-slate-500">{doc.nombre_archivo}</p>
+                                <p className="text-xs text-slate-500">{doc.nombre_archivo}</p><p className="text-xs text-slate-500">{doc.obligatorio?'Obligatorio':'Opcional'} {doc.eliminado?'· Eliminado':''}</p><p className="mt-2 text-xs text-slate-700 whitespace-pre-wrap break-words max-w-sm"><span className="font-semibold">Descripción: </span>{doc.descripcion?.trim() || 'Sin descripción'}</p>
                               </td>
                               <td className="py-3 px-4">
                                 <span
@@ -1040,19 +1126,21 @@ export default function GestionDocumental() {
                               <td className="py-3 px-4 text-xs text-slate-600">
                                 {new Date(doc.created_at).toLocaleDateString('es-CO')}
                               </td>
-                              <td className="py-3 px-4 text-right">
+                              <td className="py-3 px-4 text-right"><div className="flex flex-wrap justify-end items-center gap-2">
+                                <button type="button" className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 transition disabled:opacity-50 cursor-pointer" onClick={()=>consultarHistDoc(doc)}><History className="w-3.5 h-3.5"/> Historial</button>
+                                {!doc.eliminado&&!expedienteActual.archivado&&<button type="button" className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 transition disabled:opacity-50 cursor-pointer" onClick={()=>{setErrorModal('');setEdicion({doc,descripcion:doc.descripcion||'',tipo:doc.tipo_documento,accion:'editar',motivo:'',file:null});}}><Edit3 className="w-3.5 h-3.5"/> Editar</button>}
                                 {doc.archivo_url ? (
                                   <button
                                     type="button"
                                     onClick={() => abrirArchivoPrivado(doc)}
-                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-300 hover:bg-slate-100 text-xs font-medium text-slate-700"
+                                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 transition disabled:opacity-50 cursor-pointer"
                                   >
                                     <Eye className="w-3.5 h-3.5" />
                                     Ver
                                   </button>
                                 ) : (
                                   <span className="text-xs text-slate-400">Sin archivo</span>
-                                )}
+                                )}</div>
                               </td>
                             </tr>
                           ))
@@ -1312,6 +1400,13 @@ export default function GestionDocumental() {
         </div>
       </div>
 
+      {(config||archivoModal||edicion||histDoc)&&<div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4"><div className="bg-white rounded-2xl shadow-2xl p-6 sm:p-8 w-full max-w-3xl max-h-[90vh] overflow-y-auto space-y-5 text-slate-800"><button type="button" disabled={ocupado} className="float-right inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 transition disabled:opacity-50 cursor-pointer" onClick={()=>{setConfig(null);setArchivoModal(null);setEdicion(null);setHistDoc(null);setErrorModal('');}}><X className="w-4 h-4"/> Cerrar</button>
+      {errorModal&&<p role="alert" className="bg-red-50 text-red-700 p-3 rounded">{errorModal}</p>}
+      {config&&<form onSubmit={guardarConfig} className="space-y-4"><h2 className="font-bold text-xl text-slate-900 pr-24">Configuración documental</h2><p className="text-sm text-slate-500">Define los requisitos de nuevos expedientes y los motivos disponibles para archivarlos.</p><h3 className="font-semibold text-slate-900 border-t border-slate-200 pt-4">Plantillas</h3>{config.plantillas_documentales.map((p,i)=><div key={p.id} className="border border-slate-200 bg-slate-50 rounded-xl p-4 space-y-3"><input required className="block w-full mt-1.5 px-3.5 py-2.5 border border-slate-300 rounded-lg bg-white text-sm text-slate-800 outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-slate-100" value={p.nombre} onChange={e=>cambiarPlantilla(i,{nombre:e.target.value})}/><button type="button" className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 transition disabled:opacity-50 cursor-pointer text-red-700" onClick={()=>setConfig(c=>({...c,plantillas_documentales:c.plantillas_documentales.filter(x=>x.id!==p.id)}))}>Eliminar plantilla</button>{p.requisitos.map((r,j)=><div key={r.id} className="flex flex-wrap gap-2 items-center"><input required className="block w-full mt-1.5 px-3.5 py-2.5 border border-slate-300 rounded-lg bg-white text-sm text-slate-800 outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-slate-100 flex-1 min-w-[160px]" value={r.nombre} onChange={e=>cambiarRequisito(i,j,{nombre:e.target.value})}/><label><input type="checkbox" checked={r.obligatorio} onChange={e=>cambiarRequisito(i,j,{obligatorio:e.target.checked})}/> Obligatorio</label><button type="button" className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 transition disabled:opacity-50 cursor-pointer" onClick={()=>cambiarPlantilla(i,{requisitos:p.requisitos.filter(x=>x.id!==r.id)})}><Trash2 className="w-4 h-4 text-red-600"/> Quitar</button></div>)}<button type="button" className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 transition disabled:opacity-50 cursor-pointer" onClick={()=>cambiarPlantilla(i,{requisitos:[...p.requisitos,{id:crypto.randomUUID(),nombre:'',obligatorio:true}]})}><Plus className="w-4 h-4"/> Requisito</button></div>)}<button type="button" className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 transition disabled:opacity-50 cursor-pointer" onClick={()=>setConfig(c=>({...c,plantillas_documentales:[...c.plantillas_documentales,{id:crypto.randomUUID(),nombre:'',requisitos:[]}]}))}><Plus className="w-4 h-4"/> Plantilla</button><h3 className="font-semibold text-slate-900 border-t border-slate-200 pt-4">Motivos de archivo</h3>{config.motivos_archivo.map((m,i)=><div key={m.id} className="flex gap-2"><input required className="block w-full mt-1.5 px-3.5 py-2.5 border border-slate-300 rounded-lg bg-white text-sm text-slate-800 outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-slate-100 flex-1 min-w-[160px]" value={m.nombre} onChange={e=>setConfig(c=>({...c,motivos_archivo:c.motivos_archivo.map((x,j)=>i===j?{...x,nombre:e.target.value}:x)}))}/><button type="button" className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 transition disabled:opacity-50 cursor-pointer" onClick={()=>setConfig(c=>({...c,motivos_archivo:c.motivos_archivo.filter(x=>x.id!==m.id)}))}><Trash2 className="w-4 h-4 text-red-600"/> Quitar</button></div>)}<button type="button" className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 transition disabled:opacity-50 cursor-pointer" onClick={()=>setConfig(c=>({...c,motivos_archivo:[...c.motivos_archivo,{id:crypto.randomUUID(),nombre:''}]}))}><Plus className="w-4 h-4"/> Motivo</button><button disabled={ocupado} className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold disabled:opacity-50 transition cursor-pointer"><Save className="w-4 h-4"/> Guardar configuración</button></form>}
+      {archivoModal&&<form className="space-y-3" onSubmit={async e=>{e.preventDefault();if(ocupado)return;setOcupado(true);try{await toggleArchivarExpediente(archivoModal.exp,true,archivoModal);}finally{setOcupado(false);}}}><h2 className="font-bold text-xl pr-24">Archivar expediente</h2><p className="text-sm text-slate-500">Selecciona el motivo para conservar la trazabilidad del expediente.</p><label className="block text-sm font-semibold">Motivo obligatorio<select required className="block w-full mt-1.5 px-3.5 py-2.5 border border-slate-300 rounded-lg bg-white text-sm text-slate-800 outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-slate-100" value={archivoModal.motivo} onChange={e=>setArchivoModal({...archivoModal,motivo:e.target.value})}><option value="">Seleccionar</option>{configActual.motivos_archivo.map(m=><option key={m.id} value={m.id}>{m.nombre}</option>)}</select></label><textarea className="block w-full mt-1.5 px-3.5 py-2.5 border border-slate-300 rounded-lg bg-white text-sm text-slate-800 outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-slate-100 min-h-[90px]" placeholder="Observaciones" required={archivoModal.motivo==='otro'} value={archivoModal.detalle} onChange={e=>setArchivoModal({...archivoModal,detalle:e.target.value})}/><button disabled={ocupado} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-amber-700 hover:bg-amber-800 text-white text-sm font-semibold disabled:opacity-50">Archivar</button></form>}
+      {edicion&&<form onSubmit={guardarEdicion} className="space-y-3"><h2 className="font-bold text-xl pr-24">Editar documento</h2><p className="text-sm text-slate-500">Actualiza la información o administra el archivo asociado.</p><label className="block text-sm font-semibold">Tipo<input required disabled={!!edicion.doc.requisito_id} className="block w-full mt-1.5 px-3.5 py-2.5 border border-slate-300 rounded-lg bg-white text-sm text-slate-800 outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-slate-100" value={edicion.tipo} onChange={e=>setEdicion({...edicion,tipo:e.target.value})}/></label><label className="block text-sm font-semibold">Descripción<textarea rows={3} className="block w-full mt-1.5 px-3.5 py-2.5 border border-slate-300 rounded-lg bg-white text-sm text-slate-800 outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-slate-100" value={edicion.descripcion} onChange={e=>setEdicion({...edicion,descripcion:e.target.value})}/></label><label className="block text-sm font-semibold">Acción<select className="block w-full mt-1.5 px-3.5 py-2.5 border border-slate-300 rounded-lg bg-white text-sm text-slate-800 outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-slate-100" value={edicion.accion} onChange={e=>setEdicion({...edicion,accion:e.target.value})}><option value="editar">Editar información</option><option value="reemplazar">{edicion.doc.archivo_url?'Reemplazar archivo':'Cargar archivo'}</option>{edicion.doc.archivo_url&&<option value="retirar">Retirar archivo</option>}{!edicion.doc.obligatorio&&<option value="eliminar">Eliminar documento</option>}</select></label>{edicion.accion==='reemplazar'&&<input type="file" required accept=".pdf,.png,.jpg,.jpeg,.doc,.docx" onChange={e=>setEdicion({...edicion,file:e.target.files[0]})}/>}{edicion.accion!=='editar'&&<textarea required={edicion.accion!=='reemplazar'||!!edicion.doc.archivo_url} className="block w-full mt-1.5 px-3.5 py-2.5 border border-slate-300 rounded-lg bg-white text-sm text-slate-800 outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-slate-100 min-h-[90px]" placeholder="Motivo del cambio" value={edicion.motivo} onChange={e=>setEdicion({...edicion,motivo:e.target.value})}/>}<button disabled={ocupado} className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold disabled:opacity-50 transition cursor-pointer"><Save className="w-4 h-4"/> Guardar cambios</button></form>}
+      {histDoc&&<div className="space-y-3"><h2 className="font-bold text-xl pr-24">Historial: {histDoc.tipo_documento}</h2><h3 className="font-semibold text-slate-900">Registro de acciones</h3>{historial.filter(h=>h.documento_id===histDoc.id).map(h=><div key={h.id} className="block w-full mt-1.5 px-3.5 py-2.5 border border-slate-300 rounded-lg bg-white text-sm text-slate-800 outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-slate-100"><strong>{h.titulo}</strong><p className="text-sm text-slate-600 whitespace-pre-wrap break-words">{h.detalle}</p><small>{h.usuario_nombre} · {new Date(h.created_at).toLocaleString('es-CO')}</small></div>)}<h3 className="font-bold">Versiones de archivo</h3>{versiones.map(v=><div key={v.id} className="block w-full mt-1.5 px-3.5 py-2.5 border border-slate-300 rounded-lg bg-white text-sm text-slate-800 outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-slate-100"><strong>V{v.version} · {v.nombre_archivo}</strong><p>{v.motivo}</p><small>{v.usuario_nombre||'Autor no registrado'} · {new Date(v.created_at).toLocaleString('es-CO')}</small><button className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 transition disabled:opacity-50 cursor-pointer mt-2" onClick={()=>abrirArchivoPrivado(v)}><Eye className="w-4 h-4"/> Consultar archivo</button></div>)}</div>}
+      </div></div>}
       {/* Modal: Cargar documentos desde Detalle */}
       {modalSubirDocAbierto && expedienteActual && (
         <div className="fixed inset-0 bg-slate-900/60 z-40 flex items-center justify-center p-4">
@@ -1334,7 +1429,8 @@ export default function GestionDocumental() {
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Tipo de documento *
                 </label>
-                <select
+                <select className="block w-full mt-1.5 px-3.5 py-2.5 border border-slate-300 rounded-lg bg-white text-sm text-slate-800 outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-slate-100 mb-3" value={requisitoCarga} onChange={e=>setRequisitoCarga(e.target.value)}><option value="">Documento adicional</option>{documentos.filter(d=>d.expediente_id===(vista==='crear'?expedienteWizardId:expedienteActual?.id)&&!d.eliminado&&!d.archivo_url).map(d=><option key={d.id} value={d.id}>{d.tipo_documento} {d.obligatorio?'(obligatorio)':''}</option>)}</select>
+                    <select
                   value={tipoDocSeleccionado}
                   onChange={(e) => setTipoDocSeleccionado(e.target.value)}
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"

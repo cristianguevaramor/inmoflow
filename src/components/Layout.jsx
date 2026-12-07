@@ -47,7 +47,7 @@ export default function Layout() {
     },
 
     {
-      nombre: 'Contratos',
+      nombre: 'Gestión Documental',
       ruta: '/contratos',
       icono: FileSignature,
       visible: true,
