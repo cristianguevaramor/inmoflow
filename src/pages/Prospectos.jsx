@@ -53,7 +53,6 @@ export default function Prospectos() {
     telefono: '',
     correo: '',
     tipo_interes: 'Venta',
-    inmueble_interes: '',
     etapa: 'nuevo',
     agente_id: '',
     comision_estimada: '',
@@ -98,7 +97,7 @@ export default function Prospectos() {
       const [resProsp, resBit, resInm, resAg] = await Promise.all([
         supabase
           .from('prospectos')
-          .select('*, agente:perfiles(id, nombre_completo)')
+          .select('*, agente:perfiles(id, nombre_completo), inmueble:inmuebles!prospectos_inmueble_id_fkey(id, codigo, titulo)')
           .eq('agencia_id', agencia.id)
           .order('created_at', { ascending: false }),
         supabase
@@ -151,7 +150,7 @@ export default function Prospectos() {
       if (q) {
         const matchNombre = (p.nombre_cliente || '').toLowerCase().includes(q);
         const matchTel = (p.telefono || '').toLowerCase().includes(q);
-        const matchInm = (p.inmueble_interes || '').toLowerCase().includes(q);
+        const matchInm = (p.inmueble?.titulo || '').toLowerCase().includes(q);
         if (!matchNombre && !matchTel && !matchInm) return false;
       }
       return true;
@@ -165,7 +164,6 @@ export default function Prospectos() {
       telefono: '',
       correo: '',
       tipo_interes: 'Venta',
-      inmueble_interes: '',
       inmueble_id: '',
       etapa: etapaInicial,
       agente_id: perfil?.id || agentes[0]?.id || '',
@@ -192,13 +190,12 @@ export default function Prospectos() {
           telefono: formProspecto.telefono.trim(),
           correo: formProspecto.correo.trim(),
           tipo_interes: formProspecto.tipo_interes,
-          inmueble_interes: formProspecto.inmueble_interes.trim(),
           inmueble_id: formProspecto.inmueble_id || null,
           etapa: formProspecto.etapa,
           comision_estimada: Number(formProspecto.comision_estimada) || 0,
           notas: formProspecto.notas.trim(),
         })
-        .select('*, agente:perfiles(id, nombre_completo)')
+        .select('*, agente:perfiles(id, nombre_completo), inmueble:inmuebles!prospectos_inmueble_id_fkey(id, codigo, titulo)')
         .single();
 
       if (error) throw error;
@@ -522,10 +519,10 @@ export default function Prospectos() {
                                 </p>
                               )}
 
-                              {card.inmueble_interes && (
+                              {card.inmueble?.titulo && (
                                 <p className="text-xs text-slate-700 font-medium flex items-start gap-1.5 bg-slate-50 p-2 rounded-lg border border-slate-100">
                                   <Building2 className="w-3.5 h-3.5 text-blue-600 shrink-0 mt-0.5" />
-                                  <span className="line-clamp-2">{card.inmueble_interes}</span>
+                                  <span className="line-clamp-2">{card.inmueble?.titulo}</span>
                                 </p>
                               )}
 
@@ -645,7 +642,7 @@ export default function Prospectos() {
                 </h4>
                 <p className="text-sm font-semibold text-slate-800 flex items-center gap-2">
                   <Building2 className="w-4 h-4 text-blue-600 shrink-0" />
-                  {prospectoSeleccionado.inmueble_interes || 'Sin inmueble asignado aún'}
+                  {prospectoSeleccionado.inmueble?.titulo || 'Sin inmueble asignado aún'}
                 </p>
                 {prospectoSeleccionado.notas && (
                   <p className="text-xs text-slate-600 pt-1">
@@ -853,7 +850,7 @@ export default function Prospectos() {
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Inmueble de interés
                 </label>
-                <select value={formProspecto.inmueble_id || ''} onChange={e => { const i = inmuebles.find(x => x.id === e.target.value); setFormProspecto(f => ({...f, inmueble_id: e.target.value, inmueble_interes: i?.titulo || ''})); }} className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+                <select value={formProspecto.inmueble_id || ''} onChange={e => setFormProspecto(f => ({...f, inmueble_id: e.target.value}))} className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm bg-white">
                   <option value="">Sin inmueble asignado</option>
                   {inmuebles.map(i => <option key={i.id} value={i.id}>{i.codigo} - {i.titulo}</option>)}
                 </select>

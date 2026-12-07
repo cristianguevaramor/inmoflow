@@ -55,6 +55,9 @@ export default function GestionDocumental() {
     tipo: 'Contrato de arrendamiento',
     referencia: '',
     cliente_nombre: '',
+    prospecto_id: '',
+    inmueble_id: '',
+    contrato_id: '',
     inmueble_ref: '',
     contrato_ref: '',
     estado: 'En creación',
@@ -103,9 +106,9 @@ export default function GestionDocumental() {
           .select('*')
           .eq('agencia_id', agencia.id)
           .order('created_at', { ascending: false }),
-        supabase.from('prospectos').select('id, nombre_cliente').eq('agencia_id', agencia.id),
-        supabase.from('inmuebles').select('id, titulo, direccion').eq('agencia_id', agencia.id),
-        supabase.from('contratos').select('id, tipo_contrato, nombre_arrendatario_comprador, fecha_inicio').eq('agencia_id', agencia.id),
+        supabase.from('prospectos').select('id, nombre_cliente, inmueble_id').eq('agencia_id', agencia.id),
+        supabase.from('inmuebles').select('id, titulo, direccion, codigo').eq('agencia_id', agencia.id),
+        supabase.from('contratos').select('id, tipo_contrato, nombre_arrendatario_comprador, fecha_inicio, inmueble_id').eq('agencia_id', agencia.id),
       ]);
 
       const fallo = [resExp, resDocs, resHist, resProsp, resInm, resCont].find(r => r.error);
@@ -157,6 +160,9 @@ export default function GestionDocumental() {
       tipo: 'Contrato de arrendamiento',
       referencia: '',
       cliente_nombre: '',
+    prospecto_id: '',
+    inmueble_id: '',
+    contrato_id: '',
       inmueble_ref: '',
       contrato_ref: '',
       estado: 'En creación',
@@ -182,6 +188,9 @@ export default function GestionDocumental() {
           tipo: formExpediente.tipo,
           referencia: formExpediente.referencia.trim(),
           cliente_nombre: formExpediente.cliente_nombre.trim(),
+          prospecto_id: formExpediente.prospecto_id || null,
+          inmueble_id: formExpediente.inmueble_id || null,
+          contrato_id: formExpediente.contrato_id || null,
           inmueble_ref: formExpediente.inmueble_ref.trim(),
           contrato_ref: formExpediente.contrato_ref.trim(),
           responsable_id: perfil?.id || null,
@@ -610,68 +619,38 @@ export default function GestionDocumental() {
                     </div>
 
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
-                        Cliente *
-                      </label>
-                      <input
-                        list="lista-clientes-exp"
-                        required
-                        value={formExpediente.cliente_nombre}
-                        onChange={(e) =>
-                          setFormExpediente({
-                            ...formExpediente,
-                            cliente_nombre: e.target.value,
-                          })
-                        }
-                        placeholder="Seleccione o escriba un cliente"
-                        className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-600"
-                      />
-                      <datalist id="lista-clientes-exp">
-                        {clientesCatalogo.map((c) => (
-                          <option key={c.id} value={c.nombre_cliente} />
-                        ))}
-                      </datalist>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">Prospecto relacionado (opcional)</label>
+                      <select className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-600" value={formExpediente.prospecto_id} onChange={e => {
+                        const p = clientesCatalogo.find(x => x.id === e.target.value);
+                        setFormExpediente(f => ({ ...f, prospecto_id: e.target.value, cliente_nombre: p?.nombre_cliente || f.cliente_nombre }));
+                      }}>
+                        <option value="">Sin prospecto relacionado</option>
+                        {clientesCatalogo.filter(p => !formExpediente.inmueble_id || !p.inmueble_id || p.inmueble_id === formExpediente.inmueble_id).map(p => <option key={p.id} value={p.id}>{p.nombre_cliente} — {p.id.slice(0,8)}</option>)}
+                      </select>
                     </div>
-
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
-                        Inmueble relacionado *
-                      </label>
-                      <input
-                        list="lista-inmuebles-exp"
-                        required
-                        value={formExpediente.inmueble_ref}
-                        onChange={(e) =>
-                          setFormExpediente({ ...formExpediente, inmueble_ref: e.target.value })
-                        }
-                        placeholder="Ej: Apartamento 302 - Torre 2"
-                        className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-600"
-                      />
-                      <datalist id="lista-inmuebles-exp">
-                        {inmueblesCatalogo.map((i) => (
-                          <option key={i.id} value={i.titulo || i.direccion} />
-                        ))}
-                      </datalist>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">Cliente *</label>
+                      <input required className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-600" value={formExpediente.cliente_nombre} onChange={e => setFormExpediente(f => ({ ...f, cliente_nombre: e.target.value, prospecto_id: '' }))} placeholder="Nombre del cliente" />
                     </div>
-
-                    <div className="md:col-span-2">
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
-                        Contrato relacionado
-                      </label>
-                      <input
-                        list="lista-contratos-exp"
-                        value={formExpediente.contrato_ref}
-                        onChange={(e) =>
-                          setFormExpediente({ ...formExpediente, contrato_ref: e.target.value })
-                        }
-                        placeholder="Ej: CT-2026-012"
-                        className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-600"
-                      />
-                      <datalist id="lista-contratos-exp">
-                        {contratosCatalogo.map((ct) => (
-                          <option key={ct.id} value={`${ct.tipo_contrato} - ${ct.nombre_arrendatario_comprador} (${ct.fecha_inicio})`} />
-                        ))}
-                      </datalist>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">Inmueble relacionado (opcional)</label>
+                      <select className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-600" value={formExpediente.inmueble_id} onChange={e => {
+                        const i = inmueblesCatalogo.find(x => x.id === e.target.value);
+                        setFormExpediente(f => ({ ...f, inmueble_id: e.target.value, inmueble_ref: i?.titulo || i?.direccion || '', contrato_id: '', contrato_ref: '', prospecto_id: clientesCatalogo.some(p => p.id === f.prospecto_id && (!i || !p.inmueble_id || p.inmueble_id === i.id)) ? f.prospecto_id : '' }));
+                      }}>
+                        <option value="">Sin inmueble relacionado</option>
+                        {inmueblesCatalogo.map(i => <option key={i.id} value={i.id}>{i.codigo} — {i.titulo || i.direccion}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">Contrato relacionado (opcional)</label>
+                      <select className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-600" value={formExpediente.contrato_id} onChange={e => {
+                        const ct = contratosCatalogo.find(x => x.id === e.target.value);
+                        setFormExpediente(f => ({ ...f, contrato_id: e.target.value, contrato_ref: ct ? `${ct.tipo_contrato} - ${ct.nombre_arrendatario_comprador} (${ct.fecha_inicio})` : '' }));
+                      }}>
+                        <option value="">Sin contrato relacionado</option>
+                        {contratosCatalogo.filter(ct => !formExpediente.inmueble_id || ct.inmueble_id === formExpediente.inmueble_id).map(ct => <option key={ct.id} value={ct.id}>{ct.tipo_contrato} - {ct.nombre_arrendatario_comprador} ({ct.fecha_inicio}) — {ct.id.slice(0,8)}</option>)}
+                      </select>
                     </div>
                   </div>
 

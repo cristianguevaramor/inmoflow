@@ -163,7 +163,7 @@ export default function Inmuebles() {
   const generarSiguienteCodigo = () => {
     const numerosExistentes = inmuebles
       .map((i) => {
-        const valorCodigo = i.codigo || i.codigo_interno || '';
+        const valorCodigo = i.codigo || '';
         const match = String(valorCodigo).match(/(\d+)$/);
         return match ? parseInt(match[1], 10) : 0;
       })
@@ -191,7 +191,7 @@ export default function Inmuebles() {
     setErrorModal('');
     setTabModal('datos');
     setForm({
-      codigo: item.codigo || item.codigo_interno || 'INM-001',
+      codigo: item.codigo || 'INM-001',
       titulo: item.titulo || '',
       tipo_inmueble: item.tipo_inmueble || 'Apartamento',
       tipo_negocio: item.tipo_negocio || 'Venta',
@@ -351,7 +351,6 @@ export default function Inmuebles() {
     const payload = {
       agencia_id: agencia.id,
       codigo: codigoGenerado,
-      codigo_interno: codigoGenerado,
       titulo: form.titulo.trim(),
       tipo_inmueble: form.tipo_inmueble || 'Apartamento',
       tipo_negocio: form.tipo_negocio,
@@ -434,7 +433,6 @@ export default function Inmuebles() {
       const q = busqueda.toLowerCase();
       const coincideTexto =
         item.codigo?.toLowerCase().includes(q) ||
-        item.codigo_interno?.toLowerCase().includes(q) ||
         item.titulo?.toLowerCase().includes(q) ||
         item.ciudad?.toLowerCase().includes(q) ||
         item.direccion?.toLowerCase().includes(q);
@@ -616,7 +614,7 @@ export default function Inmuebles() {
                         </td>
 
                         <td className="py-3 px-4 font-mono font-bold text-slate-800 text-xs">
-                          {item.codigo || item.codigo_interno || 'INM-001'}
+                          {item.codigo || 'INM-001'}
                         </td>
 
                         <td className="py-3 px-4">
@@ -1222,7 +1220,7 @@ export default function Inmuebles() {
           <div className="bg-white rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden">
             <div className="bg-slate-900 px-6 py-4 flex items-center justify-between text-white">
               <span className="font-mono text-xs font-bold text-blue-400">
-                {inmuebleDetalle.codigo || inmuebleDetalle.codigo_interno} •{' '}
+                {inmuebleDetalle.codigo} •{' '}
                 {inmuebleDetalle.tipo_inmueble} ({inmuebleDetalle.tipo_negocio})
               </span>
               <button
