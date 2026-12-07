@@ -50,6 +50,7 @@ export function AuthProvider({ children }) {
             color_primario,
             color_secundario,
             texto_banner,
+            configuracion_portal,
             telefono_contacto,
             correo_contacto,
             nombre_administrativo, logo_administrativo_url, correo_administrativo, telefono_administrativo,
