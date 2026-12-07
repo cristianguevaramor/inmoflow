@@ -31,6 +31,8 @@ export default function Prospectos() {
   const configura = tienePermiso('configurar_flujos_kanban');
   const [etapas, setEtapas] = useState(ETAPAS_DEFAULT);
   const [prospectos, setProspectos] = useState([]);
+  const [requisitos, setRequisitos] = useState([]);
+  const [ocupado, setOcupado] = useState(false);
   const [bitacoras, setBitacoras] = useState([]);
   const [inmuebles, setInmuebles] = useState([]);
   const [agentes, setAgentes] = useState([]);
@@ -62,6 +64,9 @@ export default function Prospectos() {
   // Panel desplegable Detalle y Bitácora del prospecto
   const [prospectoSeleccionado, setProspectoSeleccionado] = useState(null);
   const detalleRef = useRef(null);
+  const [fechaBorrador, setFechaBorrador] = useState('');
+  const [errorMovimiento, setErrorMovimiento] = useState(null);
+  useEffect(() => { setFechaBorrador(prospectoSeleccionado?.proximo_seguimiento || ''); }, [prospectoSeleccionado?.id, prospectoSeleccionado?.proximo_seguimiento]);
   useEffect(() => {
     if (prospectoSeleccionado?.id) detalleRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [prospectoSeleccionado?.id]);
@@ -80,21 +85,24 @@ export default function Prospectos() {
   const [etapasEditables, setEtapasEditables] = useState(ETAPAS_DEFAULT);
   const [guardandoEtapas, setGuardandoEtapas] = useState(false);
 
+  // Actualizar el tablero sin sobrescribir el borrador del formulario.
   useEffect(() => {
-    if (Array.isArray(agencia?.etapas_kanban) && agencia.etapas_kanban.length > 0) {
-      setEtapas(agencia.etapas_kanban);
-      setEtapasEditables(agencia.etapas_kanban);
-    } else {
-      setEtapas(ETAPAS_DEFAULT);
-      setEtapasEditables(ETAPAS_DEFAULT);
-    }
+    const configuracion = Array.isArray(agencia?.etapas_kanban) && agencia.etapas_kanban.length > 0
+      ? agencia.etapas_kanban : ETAPAS_DEFAULT;
+    setEtapas(configuracion);
   }, [agencia?.etapas_kanban]);
+
+  // El borrador se inicializa únicamente al abrir el formulario.
+  // Cerrar si se pierde realmente el permiso de configuración.
+  useEffect(() => {
+    if (!configura) setModalEtapasAbierto(false);
+  }, [configura, agencia?.id]);
 
   const cargarDatos = async () => {
     if (!agencia?.id) return;
     setCargando(true);
     try {
-      const [resProsp, resBit, resInm, resAg] = await Promise.all([
+      const [resProsp, resBit, resInm, resAg, resReq] = await Promise.all([
         supabase
           .from('prospectos')
           .select('*, agente:perfiles(id, nombre_completo), inmueble:inmuebles!prospectos_inmueble_id_fkey(id, codigo, titulo)')
@@ -114,10 +122,13 @@ export default function Prospectos() {
           .select('id, nombre_completo')
           .eq('agencia_id', agencia.id)
           .eq('activo', true),
+        supabase.from('prospectos_requisitos').select('*'),
       ]);
 
-      for (const res of [resProsp,resBit,resInm,resAg]) if (res.error) throw res.error;
+      for (const res of [resProsp,resBit,resInm,resAg,resReq]) if (res.error) throw res.error;
       setProspectos(resProsp.data || []);
+      setRequisitos(resReq.data || []);
+      setProspectoSeleccionado(prev => prev ? (resProsp.data || []).find(p => p.id === prev.id) || null : null);
       setBitacoras(resBit.error ? [] : resBit.data || []);
       setInmuebles(resInm.error ? [] : resInm.data || []);
       setAgentes(resAg.error ? [] : resAg.data || []);
@@ -168,6 +179,8 @@ export default function Prospectos() {
       etapa: etapaInicial,
       agente_id: perfil?.id || agentes[0]?.id || '',
       comision_estimada: '',
+      prioridad: 'media',
+      proximo_seguimiento: '',
       notas: '',
     });
     setModalCrearAbierto(true);
@@ -193,6 +206,8 @@ export default function Prospectos() {
           inmueble_id: formProspecto.inmueble_id || null,
           etapa: formProspecto.etapa,
           comision_estimada: Number(formProspecto.comision_estimada) || 0,
+          prioridad: formProspecto.prioridad || 'media',
+          proximo_seguimiento: formProspecto.proximo_seguimiento || null,
           notas: formProspecto.notas.trim(),
         })
         .select('*, agente:perfiles(id, nombre_completo), inmueble:inmuebles!prospectos_inmueble_id_fkey(id, codigo, titulo)')
@@ -219,28 +234,50 @@ export default function Prospectos() {
     if (!item || item.etapa === nuevaEtapaId) return;
 
 
-    // Actualización optimista
-    setProspectos((prev) =>
-      prev.map((p) => (p.id === prospectoId ? { ...p, etapa: nuevaEtapaId } : p))
-    );
-    if (prospectoSeleccionado?.id === prospectoId) {
-      setProspectoSeleccionado((prev) => (prev ? { ...prev, etapa: nuevaEtapaId } : prev));
+    if (ocupado) return;
+    setErrorMovimiento(null);
+    const origen = etapas.findIndex(e => e.id === item.etapa);
+    const destino = etapas.findIndex(e => e.id === nuevaEtapaId);
+    if (origen >= 0 && destino > origen) {
+      for (const etapa of etapas.slice(origen, destino)) {
+        const pendiente = (etapa.requisitos || []).find(r => r.obligatorio && !cumplido(item, etapa.id, r.id));
+        if (pendiente) {
+          setErrorMovimiento({id:item.id, texto:`Requisito obligatorio pendiente: ${etapa.nombre}: ${pendiente.nombre}`});
+          return;
+        }
+      }
     }
-
+    setOcupado(true);
+    setMensaje({tipo:'',texto:''});
     try {
-      const { error } = await supabase
-        .from('prospectos')
-        .update({ etapa: nuevaEtapaId })
-        .eq('id', prospectoId).select('id').single();
-
-      if (error) throw error;
-
+      const {error} = await supabase.from('prospectos').update({etapa:nuevaEtapaId}).eq('id',prospectoId).select('id').single();
+      if(error) throw error;
       await cargarDatos();
-    } catch (err) {
-      setMensaje({ tipo: 'error', texto: `Error al mover tarjeta: ${err.message}` });
-      await cargarDatos();
-    }
+    } catch(err) { setErrorMovimiento({id:prospectoId,texto:err.message}); }
+    finally {setOcupado(false);}
   };
+  const cumplido = (p, etapa, r) => requisitos.some(x=>x.prospecto_id===p.id && x.etapa_id===etapa && x.requisito_id===r && x.completado);
+  const cambiarRequisito = async (p,r,valor) => {
+    if(ocupado) return;
+    setOcupado(true);
+    try {
+      const {error}=await supabase.rpc('actualizar_requisito_prospecto',{p_prospecto_id:p.id,p_etapa_id:p.etapa,p_requisito_id:r.id,p_completado:valor});
+      if(error) throw error;
+      await cargarDatos();
+    } catch(err){setMensaje({tipo:'error',texto:err.message});} finally {setOcupado(false);}
+  };
+  const actualizarSeguimiento = async (p, cambios) => {
+    if(ocupado) return;
+    setOcupado(true);
+    try {
+      const {error}=await supabase.from('prospectos').update(cambios).eq('id',p.id).select('id').single();
+      if(error) throw error;
+      await cargarDatos();
+    } catch(err){setMensaje({tipo:'error',texto:err.message});} finally {setOcupado(false);}
+  };
+  const hoy = new Intl.DateTimeFormat('en-CA',{timeZone:'America/Bogota',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  const editarEtapa = (idx,cambios) => setEtapasEditables(prev=>prev.map((e,i)=>i===idx?{...e,...cambios}:e));
+  const reordenar = (idx,delta) => setEtapasEditables(prev=>{const copia=[...prev]; const destino=idx+delta; if(destino<0||destino>=copia.length)return prev; [copia[idx],copia[destino]]=[copia[destino],copia[idx]];return copia;});
 
   // Guardar nueva entrada en la bitácora del prospecto
   const handleGuardarBitacora = async (e) => {
@@ -275,15 +312,17 @@ export default function Prospectos() {
   // Guardar etapas personalizadas del flujo
   const handleGuardarEtapas = async (e) => {
     e.preventDefault();
-    if (!agencia?.id || !configura) return;
+    if (!agencia?.id || !configura || guardandoEtapas) return;
     const limpias = etapasEditables
-      .filter((et) => et.nombre.trim())
+
       .map((et, idx) => ({
+        ...et,
         id: et.id || `etapa_${idx + 1}`,
         nombre: et.nombre.trim(),
+        requisitos: (et.requisitos || []).map(r=>({...r,nombre:r.nombre.trim()})),
       }));
 
-    if (limpias.length === 0) return;
+    if (!limpias.length || limpias.some(e=>!e.nombre || e.requisitos.some(r=>!r.nombre))) {setMensaje({tipo:"error",texto:"Completa los nombres de etapas y requisitos."});return;}
 
     setGuardandoEtapas(true);
     try {
@@ -343,7 +382,8 @@ export default function Prospectos() {
           {configura && <button
             type="button"
             onClick={() => {
-              setEtapasEditables(etapas);
+              setEtapasEditables(JSON.parse(JSON.stringify(etapas)));
+              setMensaje({ tipo: '', texto: '' });
               setModalEtapasAbierto(true);
             }}
             className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition cursor-pointer"
@@ -473,7 +513,7 @@ export default function Prospectos() {
                     {/* Cabecera de Columna con Contador */}
                     <div className="px-4 py-3 border-b border-slate-200 bg-slate-50 rounded-t-xl flex items-center justify-between gap-2">
                       <h3 className="font-bold text-xs text-slate-800 uppercase tracking-wide">
-                        {etapa.nombre}
+                        <span className="inline-block w-2.5 h-2.5 rounded-full mr-2" style={{backgroundColor:etapa.color || "#64748b"}} />{etapa.nombre}
                       </h3>
                       <span className="px-2 py-0.5 rounded-full text-xs font-extrabold bg-blue-100 text-blue-800">
                         {tarjetasColumna.length}
@@ -488,6 +528,8 @@ export default function Prospectos() {
                         </div>
                       ) : (
                         tarjetasColumna.map((card) => {
+                          const req = etapa.requisitos || [];
+                          const hechos = req.filter(r=>cumplido(card,etapa.id,r.id)).length;
                           const comisionFmt = formatoCOP(card.comision_estimada);
                           const estaSeleccionada = prospectoSeleccionado?.id === card.id;
 
@@ -512,6 +554,11 @@ export default function Prospectos() {
                                 </span>
                               </div>
 
+                              <div className="text-xs space-y-1">
+                                <span className={`font-semibold ${card.prioridad==='alta'?'text-red-700':card.prioridad==='baja'?'text-emerald-700':'text-amber-700'}`}>Prioridad {card.prioridad || 'media'}</span>
+                                {req.length>0 && <><p>Requisitos: {hechos}/{req.length}</p><div className="h-1.5 bg-slate-200 rounded-full overflow-hidden"><div className="h-full bg-blue-600" style={{width:`${hechos/req.length*100}%`}}/></div></>}
+                                {card.proximo_seguimiento && <p className={card.proximo_seguimiento<hoy?'text-red-700 font-bold':card.proximo_seguimiento===hoy?'text-amber-700 font-bold':'text-slate-600'}>{card.proximo_seguimiento<hoy?'Seguimiento vencido':card.proximo_seguimiento===hoy?'Seguimiento hoy':'Seguimiento'}: {card.proximo_seguimiento}</p>}
+                              </div>
                               {card.telefono && (
                                 <p className="text-xs text-slate-600 flex items-center gap-1.5">
                                   <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
@@ -544,6 +591,7 @@ export default function Prospectos() {
                                 <MessageSquare className="w-3.5 h-3.5" />
                                 {conteoInteracciones[card.id] || 0} interacciones · Ver detalle
                               </div>
+                              {errorMovimiento?.id === card.id && <div role="alert" className="rounded-md bg-red-50 border border-red-200 p-2 text-xs text-red-700" onClick={e=>e.stopPropagation()}>{errorMovimiento.texto}<button type="button" className="block underline mt-1" onClick={()=>setErrorMovimiento(null)}>Cerrar</button></div>}
                               {/* Selector rápido de etapa */}
                               <div
                                 onClick={(e) => e.stopPropagation()}
@@ -611,6 +659,15 @@ export default function Prospectos() {
           <div className="p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
             {/* Columna Izquierda: Datos del cliente + Inmueble(s) de interés */}
             <div className="lg:col-span-5 space-y-4">
+              <div className="bg-slate-50 rounded-xl border border-slate-200 p-4 space-y-3">
+                <h4 className="font-bold text-sm">Seguimiento y requisitos</h4>
+                <label className="block text-xs">Prioridad<select disabled={ocupado} className="block w-full border rounded-lg p-2 bg-white" value={prospectoSeleccionado.prioridad || 'media'} onChange={e=>actualizarSeguimiento(prospectoSeleccionado,{prioridad:e.target.value})}><option value="baja">Baja</option><option value="media">Media</option><option value="alta">Alta</option></select></label>
+                <label className="block text-xs">Próximo seguimiento<input disabled={ocupado} type="date" className="block w-full border rounded-lg p-2 bg-white" value={fechaBorrador} min="0001-01-01" max="9999-12-31" onChange={e=>setFechaBorrador(e.target.value)}/></label>
+                <button type="button" disabled={ocupado || fechaBorrador === (prospectoSeleccionado.proximo_seguimiento || '') || (fechaBorrador !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(fechaBorrador))} className="rounded-lg bg-slate-900 text-white px-3 py-2 text-xs disabled:opacity-50" onClick={()=>actualizarSeguimiento(prospectoSeleccionado,{proximo_seguimiento:fechaBorrador || null})}>Guardar fecha</button>
+                <p className="font-semibold text-xs">{etapas.find(e=>e.id===prospectoSeleccionado.etapa)?.nombre}</p>
+                {(etapas.find(e=>e.id===prospectoSeleccionado.etapa)?.requisitos || []).map(r=><label key={r.id} className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={ocupado} checked={cumplido(prospectoSeleccionado,prospectoSeleccionado.etapa,r.id)} onChange={e=>cambiarRequisito(prospectoSeleccionado,r,e.target.checked)}/><span className="flex-1">{r.nombre}</span><span className="text-xs text-slate-500">{r.obligatorio?'Obligatorio':'Opcional'}</span></label>)}
+                {!(etapas.find(e=>e.id===prospectoSeleccionado.etapa)?.requisitos || []).length && <p className="text-xs text-slate-500">Sin requisitos configurados.</p>}
+              </div>
               <div className="bg-slate-50 rounded-xl border border-slate-200 p-4 space-y-2.5">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200 pb-1.5">
                   Datos del cliente
@@ -747,7 +804,7 @@ export default function Prospectos() {
       {/* ==================== MODAL NUEVO PROSPECTO ==================== */}
       {modalCrearAbierto && (
         <div className="fixed inset-0 bg-slate-900/60 z-40 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden">
+          <div className="bg-white rounded-2xl max-w-lg w-full shadow-2xl max-h-[90vh] overflow-y-auto">
             <div className="bg-slate-900 px-6 py-4 flex items-center justify-between text-white">
               <h3 className="font-bold text-sm">Registrar nuevo prospecto</h3>
               <button
@@ -760,6 +817,7 @@ export default function Prospectos() {
             </div>
 
             <form onSubmit={handleCrearProspecto} className="p-6 space-y-4">
+{mensaje.tipo==='error' && <p className="text-red-700 text-sm">{mensaje.texto}</p>}
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Nombre completo del cliente *
@@ -897,6 +955,7 @@ export default function Prospectos() {
                 </div>
               </div>
 
+              <div className="grid grid-cols-2 gap-3"><label className="text-xs">Prioridad<select className="block w-full border rounded-lg p-2" value={formProspecto.prioridad || 'media'} onChange={e=>setFormProspecto(f=>({...f,prioridad:e.target.value}))}><option value="baja">Baja</option><option value="media">Media</option><option value="alta">Alta</option></select></label><label className="text-xs">Próximo seguimiento<input type="date" min="0001-01-01" max="9999-12-31" className="block w-full border rounded-lg p-2" value={formProspecto.proximo_seguimiento || ''} onChange={e=>setFormProspecto(f=>({...f,proximo_seguimiento:e.target.value}))}/></label></div>
               <div className="pt-3 flex justify-end gap-2.5 border-t border-slate-100">
                 <button
                   type="button"
@@ -922,7 +981,7 @@ export default function Prospectos() {
       {/* ==================== MODAL CONFIGURAR ETAPAS DEL FLUJO ==================== */}
       {modalEtapasAbierto && configura && (
         <div className="fixed inset-0 bg-slate-900/60 z-40 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden">
+          <div className="bg-white rounded-2xl max-w-2xl w-full shadow-2xl max-h-[90vh] overflow-y-auto">
             <div className="bg-slate-900 px-6 py-4 flex items-center justify-between text-white">
               <h3 className="font-bold text-sm">Personalizar Etapas de Flujo Kanban</h3>
               <button
@@ -934,34 +993,21 @@ export default function Prospectos() {
               </button>
             </div>
 
-            <form onSubmit={handleGuardarEtapas} className="p-6 space-y-4">
-              <div className="space-y-2.5">
-                {etapasEditables.map((et, idx) => (
-                  <div key={et.id || idx} className="flex items-center gap-2">
-                    <input
-                      type="text"
-                      required
-                      value={et.nombre}
-                      onChange={(e) => {
-                        const copia = [...etapasEditables];
-                        copia[idx] = { ...copia[idx], nombre: e.target.value };
-                        setEtapasEditables(copia);
-                      }}
-                      className="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-600"
-                    />
-                    {etapasEditables.length > 2 && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setEtapasEditables(etapasEditables.filter((_, i) => i !== idx))
-                        }
-                        className="p-2 text-red-600 hover:bg-red-50 rounded-lg cursor-pointer"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
-                    )}
+            <form onSubmit={handleGuardarEtapas} onKeyDown={e => {
+              if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.preventDefault();
+            }} className="p-6 space-y-4">
+{mensaje.tipo==='error' && <p className="text-red-700 text-sm">{mensaje.texto}</p>}
+              <div className="space-y-3">
+                {etapasEditables.map((et,idx)=><div key={et.id} className="border border-slate-200 rounded-xl p-3 space-y-3">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <input aria-label="Color de etapa" type="color" value={et.color || '#64748b'} onChange={e=>editarEtapa(idx,{color:e.target.value})}/>
+                    <input required value={et.nombre} onChange={e=>editarEtapa(idx,{nombre:e.target.value})} className="flex-1 min-w-32 border rounded-lg p-2 text-sm"/>
+                    <button type="button" disabled={idx===0} onClick={()=>reordenar(idx,-1)} className="px-2 border rounded">↑</button><button type="button" disabled={idx===etapasEditables.length-1} onClick={()=>reordenar(idx,1)} className="px-2 border rounded">↓</button>
+                    <button type="button" disabled={etapasEditables.length===1 || prospectos.some(p=>p.etapa===et.id)} onClick={()=>setEtapasEditables(prev=>prev.filter(x=>x.id!==et.id))} className="text-red-600 disabled:opacity-30">Eliminar</button>
                   </div>
-                ))}
+                  {(et.requisitos || []).map((r,j)=><div key={r.id} className="flex flex-wrap items-center gap-2"><input required placeholder="Nombre del requisito" value={r.nombre} onChange={e=>editarEtapa(idx,{requisitos:et.requisitos.map((x,k)=>k===j?{...x,nombre:e.target.value}:x)})} className="flex-1 min-w-32 border rounded p-2 text-sm"/><label className="text-xs flex gap-1"><input type="checkbox" checked={r.obligatorio} onChange={e=>editarEtapa(idx,{requisitos:et.requisitos.map((x,k)=>k===j?{...x,obligatorio:e.target.checked}:x)})}/>Obligatorio</label><button type="button" className="text-red-600" onClick={()=>editarEtapa(idx,{requisitos:et.requisitos.filter(x=>x.id!==r.id)})}>Quitar</button></div>)}
+                  <button type="button" className="text-blue-600 text-xs font-semibold" onClick={()=>editarEtapa(idx,{requisitos:[...(et.requisitos || []),{id:crypto.randomUUID(),nombre:'',obligatorio:false}]})}>+ Agregar requisito</button>
+                </div>)}
               </div>
 
               <button
@@ -970,7 +1016,8 @@ export default function Prospectos() {
                   setEtapasEditables([
                     ...etapasEditables,
                     {
-                      id: `etapa_${Date.now()}`,
+                      id: crypto.randomUUID(),
+                      color: "#64748b", requisitos: [],
                       nombre: `${etapasEditables.length + 1}. Nueva etapa`,
                     },
                   ])
