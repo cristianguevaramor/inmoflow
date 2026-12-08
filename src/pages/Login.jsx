@@ -28,7 +28,7 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
+    <main className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
       <div className="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden">
         <div className="bg-slate-900 px-8 py-8 text-center border-b border-slate-800">
           <div className="inline-flex items-center justify-center w-14 h-14 rounded-xl bg-blue-600/20 text-blue-400 mb-4 border border-blue-500/30">
@@ -40,19 +40,21 @@ export default function Login() {
 
         <form onSubmit={handleSubmit} className="p-8 space-y-5">
           {error && (
-            <div className="flex items-start gap-2.5 p-3.5 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">
+            <div role="alert" className="flex items-start gap-2.5 p-3.5 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">
               <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
               <span>{error}</span>
             </div>
           )}
 
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1.5">
+            <label htmlFor="login-email" className="block text-sm font-medium text-slate-700 mb-1.5">
               Correo corporativo
             </label>
             <div className="relative">
               <Mail className="w-5 h-5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
+                id="login-email"
+                autoComplete="username"
                 type="email"
                 required
                 value={email}
@@ -64,12 +66,14 @@ export default function Login() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1.5">
+            <label htmlFor="login-password" className="block text-sm font-medium text-slate-700 mb-1.5">
               Contraseña
             </label>
             <div className="relative">
               <Lock className="w-5 h-5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
+                id="login-password"
+                autoComplete="current-password"
                 type="password"
                 required
                 value={password}
@@ -96,6 +100,6 @@ export default function Login() {
           </button>
         </form>
       </div>
-    </div>
+    </main>
   );
 }

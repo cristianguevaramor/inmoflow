@@ -1,17 +1,18 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
-import Configuracion from './pages/Configuracion';
+const Configuracion = lazy(() => import('./pages/Configuracion'));
 import Login from './pages/Login';
 import Layout from './components/Layout';
 import { Loader2 } from 'lucide-react';
-import ConfiguracionPortal from './pages/ConfiguracionPortal';
-import UsuariosRoles from './pages/UsuariosRoles';
-import PortalPublico from './pages/PortalPublico';
-import Dashboard from './pages/Dashboard';
-import GestionDocumental from './pages/GestionDocumental';
-import Inmuebles from './pages/Inmuebles';
-import Prospectos from './pages/Prospectos';
-import CalculadoraFinanzas from './pages/CalculadoraFinanzas';
+const ConfiguracionPortal = lazy(() => import('./pages/ConfiguracionPortal'));
+const UsuariosRoles = lazy(() => import('./pages/UsuariosRoles'));
+const PortalPublico = lazy(() => import('./pages/PortalPublico'));
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const GestionDocumental = lazy(() => import('./pages/GestionDocumental'));
+const Inmuebles = lazy(() => import('./pages/Inmuebles'));
+const Prospectos = lazy(() => import('./pages/Prospectos'));
+const CalculadoraFinanzas = lazy(() => import('./pages/CalculadoraFinanzas'));
 
 function RutaProtegida({ children }) {
   const { user, loading, perfil, cerrarSesion } = useAuth();
@@ -64,6 +65,7 @@ export default function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
+        <Suspense fallback={<div role="status" className="p-8 flex justify-center"><Loader2 className="w-8 h-8 animate-spin" aria-hidden="true" /><span className="sr-only">Cargando módulo</span></div>}>
         <Routes>
           <Route path="/login" element={<Login />} />
            <Route 
@@ -115,6 +117,7 @@ export default function App() {
           </Route>
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>
+        </Suspense>
       </BrowserRouter>
     </AuthProvider>
   );
