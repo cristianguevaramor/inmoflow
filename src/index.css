@@ -43,3 +43,11 @@
 .inmo-admin[data-theme=oscuro] .recharts-tooltip-item{color:#e2e8f0!important;}
 .inmo-public-preview{color-scheme:light;color:#0f172a;}
 @media print{.inmo-admin{height:auto;overflow:visible;color-scheme:light;}.inmo-admin main{overflow:visible;}}
+
+/* Contraste de textos secundarios en superficies administrativas claras. */
+.inmo-admin[data-theme=claro] :is(.text-slate-500,.text-gray-500):not(.inmo-public-preview,.inmo-public-preview *, .bg-slate-900 *, .bg-slate-800 *) {color:#475569;}
+.inmo-admin[data-theme=claro] :is(p,span,div,label,td,th).text-slate-400:not(.inmo-public-preview,.inmo-public-preview *, .bg-slate-900 *, .bg-slate-800 *) {color:#475569;}
+.inmo-admin[data-theme=oscuro] :is(p,span,div,label,td,th).text-slate-400:not(.inmo-public-preview,.inmo-public-preview *) {color:#cbd5e1;}
+.inmo-admin[data-theme=claro] .recharts-legend-item-text {color:#334155!important;}
+.inmo-admin[data-theme=oscuro] .recharts-legend-item-text {color:#e2e8f0!important;}
+.inmo-admin[data-theme=claro] .recharts-cartesian-axis-tick-value {fill:#475569;}

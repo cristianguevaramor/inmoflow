@@ -131,7 +131,7 @@ export default function Layout() {
               <NavLink
                 key={item.ruta}
                 to={item.ruta}
-                title={item.nombre}
+                title={contraido ? item.nombre : undefined}
                 aria-label={item.nombre}
                 onClick={() => setMenuAbierto(false)}
                 className={({ isActive }) =>
@@ -152,7 +152,7 @@ export default function Layout() {
         <div className="p-4 border-t border-slate-800 space-y-3">
           {agencia?.slug && (
             <a
-              href={`/p/${agencia.slug}`} title="Ver Portal Público" aria-label="Ver Portal Público"
+              href={`/p/${agencia.slug}`} aria-label="Ver Portal Público"
               target="_blank"
               rel="noreferrer"
               className="flex items-center justify-between px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 transition"
@@ -173,7 +173,7 @@ export default function Layout() {
               type="button"
               aria-label="Cerrar sesión"
               onClick={handleLogout}
-              title="Cerrar sesión"
+              
               className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
@@ -195,7 +195,7 @@ export default function Layout() {
             <Menu className="w-6 h-6" />
           </button>
 
-          <button type="button" disabled={ocupado} onClick={alternar} title="Contraer o expandir menú" aria-label="Contraer o expandir menú" className="hidden lg:block p-2 rounded-lg text-slate-600 hover:bg-slate-100">{contraido?<PanelLeftOpen size={20}/>:<PanelLeftClose size={20}/>}</button>
+          <button type="button" disabled={ocupado} onClick={alternar} aria-label="Contraer o expandir menú" className="hidden lg:block p-2 rounded-lg text-slate-600 hover:bg-slate-100">{contraido?<PanelLeftOpen size={20}/>:<PanelLeftClose size={20}/>}</button>
           <div className="text-sm text-slate-500 hidden sm:block">
             Entorno Operativo •{' '}
             <span className="font-medium text-slate-800">{agencia?.nombre_administrativo || agencia?.nombre}</span>
