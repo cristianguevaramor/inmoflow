@@ -1,0 +1,9 @@
+# InmoFlow
+
+> Sistema web de gestión inmobiliaria multiagencia desarrollado como proyecto de grado de Ingeniería de Sistemas.
+
+Permite gestionar inmuebles, prospectos, expedientes documentales, operaciones financieras y flujos comerciales configurables. Los módulos administrativos requieren autenticación y permisos de acceso.
+
+## Recursos
+
+- [InmoFlow](https://inmoflow-lac.vercel.app/): Plataforma de gestión inmobiliaria.
