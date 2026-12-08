@@ -115,6 +115,8 @@ export default function Layout() {
             </div>
           </div>
           <button
+            type="button"
+            aria-label="Cerrar menú de navegación"
             onClick={() => setMenuAbierto(false)}
             className="lg:hidden text-slate-400 hover:text-white"
           >
@@ -122,7 +124,7 @@ export default function Layout() {
           </button>
         </div>
 
-        <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
+        <nav aria-label="Navegación principal" className="flex-1 p-3 space-y-1 overflow-y-auto">
           {navegacion.map((item) => {
             const Icono = item.icono;
             return (
@@ -168,6 +170,8 @@ export default function Layout() {
               <p className="text-[11px] text-slate-400">Sesión activa</p>
             </div>
             <button
+              type="button"
+              aria-label="Cerrar sesión"
               onClick={handleLogout}
               title="Cerrar sesión"
               className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
@@ -182,6 +186,9 @@ export default function Layout() {
       <div className="flex-1 flex flex-col min-w-0 min-h-0">
         <header className="bg-white border-b border-slate-200 px-4 lg:px-8 h-16 shrink-0 flex items-center justify-between z-10">
           <button
+            type="button"
+            aria-label="Abrir menú de navegación"
+            aria-expanded={menuAbierto}
             onClick={() => setMenuAbierto(true)}
             className="lg:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100"
           >
