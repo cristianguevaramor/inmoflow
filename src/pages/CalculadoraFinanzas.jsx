@@ -163,10 +163,10 @@ export default function CalculadoraFinanzas() {
               {modoOperacion === 'venta' ? (
                 <div className="space-y-3.5 text-sm">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    <label htmlFor="calculadorafinanzas-campo-4" className="block text-xs font-semibold text-slate-700 mb-1">
                       Valor de adquisición / compra (COP)
                     </label>
-                    <input
+                    <input id="calculadorafinanzas-campo-4"
                       type="number"
                       value={ventaParams.valorCompra}
                       onChange={(e) =>
@@ -178,10 +178,10 @@ export default function CalculadoraFinanzas() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      <label htmlFor="calculadorafinanzas-campo-5" className="block text-xs font-semibold text-slate-700 mb-1">
                         Adecuaciones y escrituración (COP)
                       </label>
-                      <input
+                      <input id="calculadorafinanzas-campo-5"
                         type="number"
                         value={ventaParams.mejorasYNotaria}
                         onChange={(e) =>
@@ -195,10 +195,10 @@ export default function CalculadoraFinanzas() {
                     </div>
 
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      <label htmlFor="calculadorafinanzas-campo-6" className="block text-xs font-semibold text-slate-700 mb-1">
                         Precio de venta estimado (COP)
                       </label>
-                      <input
+                      <input id="calculadorafinanzas-campo-6"
                         type="number"
                         value={ventaParams.precioVentaEstimado}
                         onChange={(e) =>
@@ -214,10 +214,10 @@ export default function CalculadoraFinanzas() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      <label htmlFor="calculadorafinanzas-campo-7" className="block text-xs font-semibold text-slate-700 mb-1">
                         Costos de cierre y comisión (COP)
                       </label>
-                      <input
+                      <input id="calculadorafinanzas-campo-7"
                         type="number"
                         value={ventaParams.costosCierreYComision}
                         onChange={(e) =>
@@ -231,10 +231,10 @@ export default function CalculadoraFinanzas() {
                     </div>
 
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      <label htmlFor="calculadorafinanzas-campo-8" className="block text-xs font-semibold text-slate-700 mb-1">
                         Horizonte estimado (meses)
                       </label>
-                      <input
+                      <input id="calculadorafinanzas-campo-8"
                         type="number"
                         min="1"
                         value={ventaParams.mesesProyeccion}
@@ -252,10 +252,10 @@ export default function CalculadoraFinanzas() {
               ) : (
                 <div className="space-y-3.5 text-sm">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    <label htmlFor="calculadorafinanzas-campo-9" className="block text-xs font-semibold text-slate-700 mb-1">
                       Valor comercial del inmueble (COP)
                     </label>
-                    <input
+                    <input id="calculadorafinanzas-campo-9"
                       type="number"
                       value={arriendoParams.valorPropiedad}
                       onChange={(e) =>
@@ -270,10 +270,10 @@ export default function CalculadoraFinanzas() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      <label htmlFor="calculadorafinanzas-campo-10" className="block text-xs font-semibold text-slate-700 mb-1">
                         Canon mensual estimado (COP)
                       </label>
-                      <input
+                      <input id="calculadorafinanzas-campo-10"
                         type="number"
                         value={arriendoParams.canonMensual}
                         onChange={(e) =>
@@ -287,10 +287,10 @@ export default function CalculadoraFinanzas() {
                     </div>
 
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      <label htmlFor="calculadorafinanzas-campo-11" className="block text-xs font-semibold text-slate-700 mb-1">
                         Administración mensual (COP)
                       </label>
-                      <input
+                      <input id="calculadorafinanzas-campo-11"
                         type="number"
                         value={arriendoParams.administracionMensual}
                         onChange={(e) =>
@@ -306,10 +306,10 @@ export default function CalculadoraFinanzas() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      <label htmlFor="calculadorafinanzas-campo-12" className="block text-xs font-semibold text-slate-700 mb-1">
                         Impuestos / mantenimiento anual (COP)
                       </label>
-                      <input
+                      <input id="calculadorafinanzas-campo-12"
                         type="number"
                         value={arriendoParams.gastosAnuales}
                         onChange={(e) =>
@@ -323,10 +323,10 @@ export default function CalculadoraFinanzas() {
                     </div>
 
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      <label htmlFor="calculadorafinanzas-campo-13" className="block text-xs font-semibold text-slate-700 mb-1">
                         Ocupación proyectada (%)
                       </label>
-                      <input
+                      <input id="calculadorafinanzas-campo-13"
                         type="number"
                         min="0"
                         max="100"

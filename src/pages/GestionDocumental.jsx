@@ -680,10 +680,10 @@ export default function GestionDocumental() {
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      <label htmlFor="gestiondocumental-campo-2" className="block text-xs font-semibold text-slate-700 mb-1">
                         Tipo de expediente *
                       </label>
-                      <select
+                      <select id="gestiondocumental-campo-2"
                         required
                         value={formExpediente.tipo}
                         onChange={(e) =>
@@ -701,10 +701,10 @@ export default function GestionDocumental() {
                     </div>
 
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      <label htmlFor="gestiondocumental-campo-3" className="block text-xs font-semibold text-slate-700 mb-1">
                         Nombre o referencia *
                       </label>
-                      <input
+                      <input id="gestiondocumental-campo-3"
                         type="text"
                         required
                         value={formExpediente.referencia}
@@ -717,8 +717,8 @@ export default function GestionDocumental() {
                     </div>
 
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">Prospecto relacionado (opcional)</label>
-                      <select className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-600" value={formExpediente.prospecto_id} onChange={e => {
+                      <label htmlFor="gestiondocumental-campo-4" className="block text-xs font-semibold text-slate-700 mb-1">Prospecto relacionado (opcional)</label>
+                      <select id="gestiondocumental-campo-4" className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-600" value={formExpediente.prospecto_id} onChange={e => {
                         const p = clientesCatalogo.find(x => x.id === e.target.value);
                         setFormExpediente(f => ({ ...f, prospecto_id: e.target.value, cliente_nombre: p?.nombre_cliente || f.cliente_nombre }));
                       }}>
@@ -727,12 +727,12 @@ export default function GestionDocumental() {
                       </select>
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">Cliente *</label>
-                      <input required className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-600" value={formExpediente.cliente_nombre} onChange={e => setFormExpediente(f => ({ ...f, cliente_nombre: e.target.value, prospecto_id: '' }))} placeholder="Nombre del cliente" />
+                      <label htmlFor="gestiondocumental-campo-5" className="block text-xs font-semibold text-slate-700 mb-1">Cliente *</label>
+                      <input id="gestiondocumental-campo-5" required className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-600" value={formExpediente.cliente_nombre} onChange={e => setFormExpediente(f => ({ ...f, cliente_nombre: e.target.value, prospecto_id: '' }))} placeholder="Nombre del cliente" />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">Inmueble relacionado (opcional)</label>
-                      <select className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-600" value={formExpediente.inmueble_id} onChange={e => {
+                      <label htmlFor="gestiondocumental-campo-6" className="block text-xs font-semibold text-slate-700 mb-1">Inmueble relacionado (opcional)</label>
+                      <select id="gestiondocumental-campo-6" className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-600" value={formExpediente.inmueble_id} onChange={e => {
                         const i = inmueblesCatalogo.find(x => x.id === e.target.value);
                         setFormExpediente(f => ({ ...f, inmueble_id: e.target.value, inmueble_ref: i?.titulo || i?.direccion || '', contrato_id: '', contrato_ref: '', prospecto_id: clientesCatalogo.some(p => p.id === f.prospecto_id && (!i || !p.inmueble_id || p.inmueble_id === i.id)) ? f.prospecto_id : '' }));
                       }}>
@@ -759,7 +759,7 @@ export default function GestionDocumental() {
                     </div>
                     <div>
                       <span className="text-slate-500 block mb-1">Estado</span>
-                      <select
+                      <select aria-label="Estado del expediente"
                         value={formExpediente.estado}
                         onChange={(e) =>
                           setFormExpediente({ ...formExpediente, estado: e.target.value })
@@ -775,10 +775,10 @@ export default function GestionDocumental() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    <label htmlFor="gestiondocumental-campo-8" className="block text-xs font-semibold text-slate-700 mb-1">
                       Observaciones
                     </label>
-                    <textarea
+                    <textarea id="gestiondocumental-campo-8"
                       rows={3}
                       value={formExpediente.observaciones}
                       onChange={(e) =>
@@ -816,7 +816,7 @@ export default function GestionDocumental() {
                     Carga de documentos
                   </h3>
 
-                  <label className="border-2 border-dashed border-slate-300 hover:border-blue-500 rounded-2xl p-8 flex flex-col items-center justify-center text-center bg-slate-50/60 cursor-pointer transition">
+                  <label className="focus-within:ring-2 focus-within:ring-blue-600 border-2 border-dashed border-slate-300 hover:border-blue-500 rounded-2xl p-8 flex flex-col items-center justify-center text-center bg-slate-50/60 cursor-pointer transition">
                     <Upload className="w-8 h-8 text-blue-600 mb-2" />
                     <p className="text-sm font-semibold text-slate-800">
                       {archivoDoc
@@ -830,16 +830,16 @@ export default function GestionDocumental() {
                       type="file"
                       accept=".pdf,.png,.jpg,.jpeg,.doc,.docx"
                       onChange={(e) => setArchivoDoc(e.target.files?.[0] || null)}
-                      className="hidden"
+                      className="sr-only"
                     />
                   </label>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    <label htmlFor="gestiondocumental-campo-10" className="block text-xs font-semibold text-slate-700 mb-1">
                       Tipo de documento *
                     </label>
-                    <select className="block w-full mt-1.5 px-3.5 py-2.5 border border-slate-300 rounded-lg bg-white text-sm text-slate-800 outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-slate-100 mb-3" value={requisitoCarga} onChange={e=>setRequisitoCarga(e.target.value)}><option value="">Documento adicional</option>{documentos.filter(d=>d.expediente_id===(vista==='crear'?expedienteWizardId:expedienteActual?.id)&&!d.eliminado&&!d.archivo_url).map(d=><option key={d.id} value={d.id}>{d.tipo_documento} {d.obligatorio?'(obligatorio)':''}</option>)}</select>
-                    <select
+                    <select id="gestiondocumental-campo-10" className="block w-full mt-1.5 px-3.5 py-2.5 border border-slate-300 rounded-lg bg-white text-sm text-slate-800 outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-slate-100 mb-3" value={requisitoCarga} onChange={e=>setRequisitoCarga(e.target.value)}><option value="">Documento adicional</option>{documentos.filter(d=>d.expediente_id===(vista==='crear'?expedienteWizardId:expedienteActual?.id)&&!d.eliminado&&!d.archivo_url).map(d=><option key={d.id} value={d.id}>{d.tipo_documento} {d.obligatorio?'(obligatorio)':''}</option>)}</select>
+                    <select aria-label="Tipo de documento"
                       value={tipoDocSeleccionado}
                       onChange={(e) => setTipoDocSeleccionado(e.target.value)}
                       className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-blue-600"
@@ -853,10 +853,10 @@ export default function GestionDocumental() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    <label htmlFor="gestiondocumental-campo-12" className="block text-xs font-semibold text-slate-700 mb-1">
                       Descripción (opcional)
                     </label>
-                    <textarea
+                    <textarea id="gestiondocumental-campo-12"
                       rows={3}
                       value={descripcionDoc}
                       onChange={(e) => setDescripcionDoc(e.target.value)}
@@ -943,7 +943,7 @@ export default function GestionDocumental() {
                   </div>
                 </div>
 
-                <select
+                <select aria-label="Estado del expediente"
                   value={expedienteActual.estado}
                   onChange={(e) => cambiarEstadoExpediente(expedienteActual, e.target.value)}
                   className="px-3 py-1.5 border border-slate-300 rounded-lg text-xs font-medium bg-white"
@@ -1077,7 +1077,7 @@ export default function GestionDocumental() {
                     <div className="flex items-center gap-2.5">
                       <div className="relative">
                         <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                        <input
+                        <input aria-label="Buscar documento"
                           type="text"
                           value={busquedaDocDetalle}
                           onChange={(e) => setBusquedaDocDetalle(e.target.value)}
@@ -1175,7 +1175,7 @@ export default function GestionDocumental() {
               <div className="flex flex-col sm:flex-row items-center gap-4">
                 <div className="relative flex-1 w-full">
                   <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
+                  <input aria-label="Buscar expediente archivado"
                     type="text"
                     value={busquedaArchivados}
                     onChange={(e) => setBusquedaArchivados(e.target.value)}
@@ -1266,7 +1266,7 @@ export default function GestionDocumental() {
               <h2 className="text-lg font-bold text-slate-900">Lista de expedientes</h2>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                <select
+                <select aria-label="Filtrar por tipo de expediente"
                   value={filtroTipo}
                   onChange={(e) => setFiltroTipo(e.target.value)}
                   className="px-3 py-2 border border-slate-300 rounded-lg text-xs font-medium bg-white outline-none focus:ring-2 focus:ring-blue-600"
@@ -1279,7 +1279,7 @@ export default function GestionDocumental() {
                   <option value="Empleado">Empleado</option>
                 </select>
 
-                <select
+                <select aria-label="Filtrar por estado"
                   value={filtroEstado}
                   onChange={(e) => setFiltroEstado(e.target.value)}
                   className="px-3 py-2 border border-slate-300 rounded-lg text-xs font-medium bg-white outline-none focus:ring-2 focus:ring-blue-600"
@@ -1293,7 +1293,7 @@ export default function GestionDocumental() {
 
                 <div className="relative">
                   <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
+                  <input aria-label="Buscar expediente"
                     type="text"
                     value={busqueda}
                     onChange={(e) => setBusqueda(e.target.value)}
@@ -1413,9 +1413,9 @@ export default function GestionDocumental() {
 
       {(config||archivoModal||edicion||histDoc)&&<div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4"><div className="bg-white rounded-2xl shadow-2xl p-6 sm:p-8 w-full max-w-3xl max-h-[90vh] overflow-y-auto space-y-5 text-slate-800"><button type="button" disabled={ocupado} className="float-right inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 transition disabled:opacity-50 cursor-pointer" onClick={()=>{setConfig(null);setArchivoModal(null);setEdicion(null);setHistDoc(null);setErrorModal('');}}><X className="w-4 h-4"/> Cerrar</button>
       {errorModal&&<p role="alert" className="bg-red-50 text-red-700 p-3 rounded">{errorModal}</p>}
-      {config&&<form onSubmit={guardarConfig} className="space-y-4"><h2 className="font-bold text-xl text-slate-900 pr-24">Configuración documental</h2><p className="text-sm text-slate-500">Define los requisitos de nuevos expedientes y los motivos disponibles para archivarlos.</p><h3 className="font-semibold text-slate-900 border-t border-slate-200 pt-4">Plantillas</h3>{config.plantillas_documentales.map((p,i)=><div key={p.id} className="border border-slate-200 bg-slate-50 rounded-xl p-4 space-y-3"><input required className="block w-full mt-1.5 px-3.5 py-2.5 border border-slate-300 rounded-lg bg-white text-sm text-slate-800 outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-slate-100" value={p.nombre} onChange={e=>cambiarPlantilla(i,{nombre:e.target.value})}/><button type="button" className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 transition disabled:opacity-50 cursor-pointer text-red-700" onClick={()=>setConfig(c=>({...c,plantillas_documentales:c.plantillas_documentales.filter(x=>x.id!==p.id)}))}>Eliminar plantilla</button>{p.requisitos.map((r,j)=><div key={r.id} className="flex flex-wrap gap-2 items-center"><input required className="block w-full mt-1.5 px-3.5 py-2.5 border border-slate-300 rounded-lg bg-white text-sm text-slate-800 outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-slate-100 flex-1 min-w-[160px]" value={r.nombre} onChange={e=>cambiarRequisito(i,j,{nombre:e.target.value})}/><label><input type="checkbox" checked={r.obligatorio} onChange={e=>cambiarRequisito(i,j,{obligatorio:e.target.checked})}/> Obligatorio</label><button type="button" className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 transition disabled:opacity-50 cursor-pointer" onClick={()=>cambiarPlantilla(i,{requisitos:p.requisitos.filter(x=>x.id!==r.id)})}><Trash2 className="w-4 h-4 text-red-600"/> Quitar</button></div>)}<button type="button" className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 transition disabled:opacity-50 cursor-pointer" onClick={()=>cambiarPlantilla(i,{requisitos:[...p.requisitos,{id:crypto.randomUUID(),nombre:'',obligatorio:true}]})}><Plus className="w-4 h-4"/> Requisito</button></div>)}<button type="button" className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 transition disabled:opacity-50 cursor-pointer" onClick={()=>setConfig(c=>({...c,plantillas_documentales:[...c.plantillas_documentales,{id:crypto.randomUUID(),nombre:'',requisitos:[]}]}))}><Plus className="w-4 h-4"/> Plantilla</button><h3 className="font-semibold text-slate-900 border-t border-slate-200 pt-4">Motivos de archivo</h3>{config.motivos_archivo.map((m,i)=><div key={m.id} className="flex gap-2"><input required className="block w-full mt-1.5 px-3.5 py-2.5 border border-slate-300 rounded-lg bg-white text-sm text-slate-800 outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-slate-100 flex-1 min-w-[160px]" value={m.nombre} onChange={e=>setConfig(c=>({...c,motivos_archivo:c.motivos_archivo.map((x,j)=>i===j?{...x,nombre:e.target.value}:x)}))}/><button type="button" className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 transition disabled:opacity-50 cursor-pointer" onClick={()=>setConfig(c=>({...c,motivos_archivo:c.motivos_archivo.filter(x=>x.id!==m.id)}))}><Trash2 className="w-4 h-4 text-red-600"/> Quitar</button></div>)}<button type="button" className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 transition disabled:opacity-50 cursor-pointer" onClick={()=>setConfig(c=>({...c,motivos_archivo:[...c.motivos_archivo,{id:crypto.randomUUID(),nombre:''}]}))}><Plus className="w-4 h-4"/> Motivo</button><button disabled={ocupado} className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold disabled:opacity-50 transition cursor-pointer"><Save className="w-4 h-4"/> Guardar configuración</button></form>}
-      {archivoModal&&<form className="space-y-3" onSubmit={async e=>{e.preventDefault();if(ocupado)return;setOcupado(true);try{await toggleArchivarExpediente(archivoModal.exp,true,archivoModal);}finally{setOcupado(false);}}}><h2 className="font-bold text-xl pr-24">Archivar expediente</h2><p className="text-sm text-slate-500">Selecciona el motivo para conservar la trazabilidad del expediente.</p><label className="block text-sm font-semibold">Motivo obligatorio<select required className="block w-full mt-1.5 px-3.5 py-2.5 border border-slate-300 rounded-lg bg-white text-sm text-slate-800 outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-slate-100" value={archivoModal.motivo} onChange={e=>setArchivoModal({...archivoModal,motivo:e.target.value})}><option value="">Seleccionar</option>{configActual.motivos_archivo.map(m=><option key={m.id} value={m.id}>{m.nombre}</option>)}</select></label><textarea className="block w-full mt-1.5 px-3.5 py-2.5 border border-slate-300 rounded-lg bg-white text-sm text-slate-800 outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-slate-100 min-h-[90px]" placeholder="Observaciones" required={archivoModal.motivo==='otro'} value={archivoModal.detalle} onChange={e=>setArchivoModal({...archivoModal,detalle:e.target.value})}/><button disabled={ocupado} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-amber-700 hover:bg-amber-800 text-white text-sm font-semibold disabled:opacity-50">Archivar</button></form>}
-      {edicion&&<form onSubmit={guardarEdicion} className="space-y-3"><h2 className="font-bold text-xl pr-24">Editar documento</h2><p className="text-sm text-slate-500">Actualiza la información o administra el archivo asociado.</p><label className="block text-sm font-semibold">Tipo<input required disabled={!!edicion.doc.requisito_id} className="block w-full mt-1.5 px-3.5 py-2.5 border border-slate-300 rounded-lg bg-white text-sm text-slate-800 outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-slate-100" value={edicion.tipo} onChange={e=>setEdicion({...edicion,tipo:e.target.value})}/></label><label className="block text-sm font-semibold">Descripción<textarea rows={3} className="block w-full mt-1.5 px-3.5 py-2.5 border border-slate-300 rounded-lg bg-white text-sm text-slate-800 outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-slate-100" value={edicion.descripcion} onChange={e=>setEdicion({...edicion,descripcion:e.target.value})}/></label><label className="block text-sm font-semibold">Acción<select className="block w-full mt-1.5 px-3.5 py-2.5 border border-slate-300 rounded-lg bg-white text-sm text-slate-800 outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-slate-100" value={edicion.accion} onChange={e=>setEdicion({...edicion,accion:e.target.value})}><option value="editar">Editar información</option><option value="reemplazar">{edicion.doc.archivo_url?'Reemplazar archivo':'Cargar archivo'}</option>{edicion.doc.archivo_url&&<option value="retirar">Retirar archivo</option>}{!edicion.doc.obligatorio&&<option value="eliminar">Eliminar documento</option>}</select></label>{edicion.accion==='reemplazar'&&<input type="file" required accept=".pdf,.png,.jpg,.jpeg,.doc,.docx" onChange={e=>setEdicion({...edicion,file:e.target.files[0]})}/>}{edicion.accion!=='editar'&&<textarea required={edicion.accion!=='reemplazar'||!!edicion.doc.archivo_url} className="block w-full mt-1.5 px-3.5 py-2.5 border border-slate-300 rounded-lg bg-white text-sm text-slate-800 outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-slate-100 min-h-[90px]" placeholder="Motivo del cambio" value={edicion.motivo} onChange={e=>setEdicion({...edicion,motivo:e.target.value})}/>}<button disabled={ocupado} className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold disabled:opacity-50 transition cursor-pointer"><Save className="w-4 h-4"/> Guardar cambios</button></form>}
+      {config&&<form onSubmit={guardarConfig} className="space-y-4"><h2 className="font-bold text-xl text-slate-900 pr-24">Configuración documental</h2><p className="text-sm text-slate-500">Define los requisitos de nuevos expedientes y los motivos disponibles para archivarlos.</p><h3 className="font-semibold text-slate-900 border-t border-slate-200 pt-4">Plantillas</h3>{config.plantillas_documentales.map((p,i)=><div key={p.id} className="border border-slate-200 bg-slate-50 rounded-xl p-4 space-y-3"><input aria-label="Nombre de plantilla" required className="block w-full mt-1.5 px-3.5 py-2.5 border border-slate-300 rounded-lg bg-white text-sm text-slate-800 outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-slate-100" value={p.nombre} onChange={e=>cambiarPlantilla(i,{nombre:e.target.value})}/><button type="button" className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 transition disabled:opacity-50 cursor-pointer text-red-700" onClick={()=>setConfig(c=>({...c,plantillas_documentales:c.plantillas_documentales.filter(x=>x.id!==p.id)}))}>Eliminar plantilla</button>{p.requisitos.map((r,j)=><div key={r.id} className="flex flex-wrap gap-2 items-center"><input aria-label="Nombre del requisito" required className="block w-full mt-1.5 px-3.5 py-2.5 border border-slate-300 rounded-lg bg-white text-sm text-slate-800 outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-slate-100 flex-1 min-w-[160px]" value={r.nombre} onChange={e=>cambiarRequisito(i,j,{nombre:e.target.value})}/><label><input type="checkbox" checked={r.obligatorio} onChange={e=>cambiarRequisito(i,j,{obligatorio:e.target.checked})}/> Obligatorio</label><button type="button" className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 transition disabled:opacity-50 cursor-pointer" onClick={()=>cambiarPlantilla(i,{requisitos:p.requisitos.filter(x=>x.id!==r.id)})}><Trash2 className="w-4 h-4 text-red-600"/> Quitar</button></div>)}<button type="button" className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 transition disabled:opacity-50 cursor-pointer" onClick={()=>cambiarPlantilla(i,{requisitos:[...p.requisitos,{id:crypto.randomUUID(),nombre:'',obligatorio:true}]})}><Plus className="w-4 h-4"/> Requisito</button></div>)}<button type="button" className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 transition disabled:opacity-50 cursor-pointer" onClick={()=>setConfig(c=>({...c,plantillas_documentales:[...c.plantillas_documentales,{id:crypto.randomUUID(),nombre:'',requisitos:[]}]}))}><Plus className="w-4 h-4"/> Plantilla</button><h3 className="font-semibold text-slate-900 border-t border-slate-200 pt-4">Motivos de archivo</h3>{config.motivos_archivo.map((m,i)=><div key={m.id} className="flex gap-2"><input aria-label="Motivo de archivo" required className="block w-full mt-1.5 px-3.5 py-2.5 border border-slate-300 rounded-lg bg-white text-sm text-slate-800 outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-slate-100 flex-1 min-w-[160px]" value={m.nombre} onChange={e=>setConfig(c=>({...c,motivos_archivo:c.motivos_archivo.map((x,j)=>i===j?{...x,nombre:e.target.value}:x)}))}/><button type="button" className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 transition disabled:opacity-50 cursor-pointer" onClick={()=>setConfig(c=>({...c,motivos_archivo:c.motivos_archivo.filter(x=>x.id!==m.id)}))}><Trash2 className="w-4 h-4 text-red-600"/> Quitar</button></div>)}<button type="button" className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 transition disabled:opacity-50 cursor-pointer" onClick={()=>setConfig(c=>({...c,motivos_archivo:[...c.motivos_archivo,{id:crypto.randomUUID(),nombre:''}]}))}><Plus className="w-4 h-4"/> Motivo</button><button disabled={ocupado} className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold disabled:opacity-50 transition cursor-pointer"><Save className="w-4 h-4"/> Guardar configuración</button></form>}
+      {archivoModal&&<form className="space-y-3" onSubmit={async e=>{e.preventDefault();if(ocupado)return;setOcupado(true);try{await toggleArchivarExpediente(archivoModal.exp,true,archivoModal);}finally{setOcupado(false);}}}><h2 className="font-bold text-xl pr-24">Archivar expediente</h2><p className="text-sm text-slate-500">Selecciona el motivo para conservar la trazabilidad del expediente.</p><label className="block text-sm font-semibold">Motivo obligatorio<select required className="block w-full mt-1.5 px-3.5 py-2.5 border border-slate-300 rounded-lg bg-white text-sm text-slate-800 outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-slate-100" value={archivoModal.motivo} onChange={e=>setArchivoModal({...archivoModal,motivo:e.target.value})}><option value="">Seleccionar</option>{configActual.motivos_archivo.map(m=><option key={m.id} value={m.id}>{m.nombre}</option>)}</select></label><textarea aria-label="Observaciones de archivo" className="block w-full mt-1.5 px-3.5 py-2.5 border border-slate-300 rounded-lg bg-white text-sm text-slate-800 outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-slate-100 min-h-[90px]" placeholder="Observaciones" required={archivoModal.motivo==='otro'} value={archivoModal.detalle} onChange={e=>setArchivoModal({...archivoModal,detalle:e.target.value})}/><button disabled={ocupado} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-amber-700 hover:bg-amber-800 text-white text-sm font-semibold disabled:opacity-50">Archivar</button></form>}
+      {edicion&&<form onSubmit={guardarEdicion} className="space-y-3"><h2 className="font-bold text-xl pr-24">Editar documento</h2><p className="text-sm text-slate-500">Actualiza la información o administra el archivo asociado.</p><label className="block text-sm font-semibold">Tipo<input required disabled={!!edicion.doc.requisito_id} className="block w-full mt-1.5 px-3.5 py-2.5 border border-slate-300 rounded-lg bg-white text-sm text-slate-800 outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-slate-100" value={edicion.tipo} onChange={e=>setEdicion({...edicion,tipo:e.target.value})}/></label><label className="block text-sm font-semibold">Descripción<textarea rows={3} className="block w-full mt-1.5 px-3.5 py-2.5 border border-slate-300 rounded-lg bg-white text-sm text-slate-800 outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-slate-100" value={edicion.descripcion} onChange={e=>setEdicion({...edicion,descripcion:e.target.value})}/></label><label className="block text-sm font-semibold">Acción<select className="block w-full mt-1.5 px-3.5 py-2.5 border border-slate-300 rounded-lg bg-white text-sm text-slate-800 outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-slate-100" value={edicion.accion} onChange={e=>setEdicion({...edicion,accion:e.target.value})}><option value="editar">Editar información</option><option value="reemplazar">{edicion.doc.archivo_url?'Reemplazar archivo':'Cargar archivo'}</option>{edicion.doc.archivo_url&&<option value="retirar">Retirar archivo</option>}{!edicion.doc.obligatorio&&<option value="eliminar">Eliminar documento</option>}</select></label>{edicion.accion==='reemplazar'&&<input aria-label="Seleccionar archivo de reemplazo" type="file" required accept=".pdf,.png,.jpg,.jpeg,.doc,.docx" onChange={e=>setEdicion({...edicion,file:e.target.files[0]})}/>}{edicion.accion!=='editar'&&<textarea aria-label="Motivo del cambio" required={edicion.accion!=='reemplazar'||!!edicion.doc.archivo_url} className="block w-full mt-1.5 px-3.5 py-2.5 border border-slate-300 rounded-lg bg-white text-sm text-slate-800 outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-slate-100 min-h-[90px]" placeholder="Motivo del cambio" value={edicion.motivo} onChange={e=>setEdicion({...edicion,motivo:e.target.value})}/>}<button disabled={ocupado} className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold disabled:opacity-50 transition cursor-pointer"><Save className="w-4 h-4"/> Guardar cambios</button></form>}
       {histDoc&&<div className="space-y-3"><h2 className="font-bold text-xl pr-24">Historial: {histDoc.tipo_documento}</h2><h3 className="font-semibold text-slate-900">Registro de acciones</h3>{historial.filter(h=>h.documento_id===histDoc.id).map(h=><div key={h.id} className="block w-full mt-1.5 px-3.5 py-2.5 border border-slate-300 rounded-lg bg-white text-sm text-slate-800 outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-slate-100"><strong>{h.titulo}</strong><p className="text-sm text-slate-600 whitespace-pre-wrap break-words">{h.detalle}</p><small>{h.usuario_nombre} · {new Date(h.created_at).toLocaleString('es-CO')}</small></div>)}<h3 className="font-bold">Versiones de archivo</h3>{versiones.map(v=><div key={v.id} className="block w-full mt-1.5 px-3.5 py-2.5 border border-slate-300 rounded-lg bg-white text-sm text-slate-800 outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-slate-100"><strong>V{v.version} · {v.nombre_archivo}</strong><p>{v.motivo}</p><small>{v.usuario_nombre||'Autor no registrado'} · {new Date(v.created_at).toLocaleString('es-CO')}</small><button className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 transition disabled:opacity-50 cursor-pointer mt-2" onClick={()=>abrirArchivoPrivado(v)}><Eye className="w-4 h-4"/> Consultar archivo</button></div>)}</div>}
       </div></div>}
       {/* Modal: Cargar documentos desde Detalle */}
@@ -1426,23 +1426,23 @@ export default function GestionDocumental() {
               <h3 className="font-semibold text-sm">
                 Cargar documento • Expediente N° {expedienteActual.numero_expediente}
               </h3>
-              <button
+              <button aria-label="Cerrar ventana"
                 type="button"
                 onClick={() => setModalSubirDocAbierto(false)}
                 className="text-slate-400 hover:text-white cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                <X aria-hidden="true" className="w-5 h-5" />
               </button>
             </div>
 
             <form onSubmit={handleSubirDocDesdeDetalle} className="p-6 space-y-4">
               {errorModal && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{errorModal}</p>}
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label htmlFor="gestiondocumental-campo-32" className="block text-xs font-semibold text-slate-700 mb-1">
                   Tipo de documento *
                 </label>
-                <select className="block w-full mt-1.5 px-3.5 py-2.5 border border-slate-300 rounded-lg bg-white text-sm text-slate-800 outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-slate-100 mb-3" value={requisitoCarga} onChange={e=>setRequisitoCarga(e.target.value)}><option value="">Documento adicional</option>{documentos.filter(d=>d.expediente_id===(vista==='crear'?expedienteWizardId:expedienteActual?.id)&&!d.eliminado&&!d.archivo_url).map(d=><option key={d.id} value={d.id}>{d.tipo_documento} {d.obligatorio?'(obligatorio)':''}</option>)}</select>
-                    <select
+                <select id="gestiondocumental-campo-32" className="block w-full mt-1.5 px-3.5 py-2.5 border border-slate-300 rounded-lg bg-white text-sm text-slate-800 outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-slate-100 mb-3" value={requisitoCarga} onChange={e=>setRequisitoCarga(e.target.value)}><option value="">Documento adicional</option>{documentos.filter(d=>d.expediente_id===(vista==='crear'?expedienteWizardId:expedienteActual?.id)&&!d.eliminado&&!d.archivo_url).map(d=><option key={d.id} value={d.id}>{d.tipo_documento} {d.obligatorio?'(obligatorio)':''}</option>)}</select>
+                    <select aria-label="Tipo de documento"
                   value={tipoDocSeleccionado}
                   onChange={(e) => setTipoDocSeleccionado(e.target.value)}
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"
@@ -1456,10 +1456,10 @@ export default function GestionDocumental() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label htmlFor="gestiondocumental-campo-34" className="block text-xs font-semibold text-slate-700 mb-1">
                   Archivo (PDF, PNG, JPG, DOC, DOCX) *
                 </label>
-                <input
+                <input id="gestiondocumental-campo-34"
                   type="file"
                   required
                   accept=".pdf,.png,.jpg,.jpeg,.doc,.docx"
@@ -1469,10 +1469,10 @@ export default function GestionDocumental() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label htmlFor="gestiondocumental-campo-35" className="block text-xs font-semibold text-slate-700 mb-1">
                   Descripción (opcional)
                 </label>
-                <textarea
+                <textarea id="gestiondocumental-campo-35"
                   rows={2}
                   value={descripcionDoc}
                   onChange={(e) => setDescripcionDoc(e.target.value)}
@@ -1516,12 +1516,12 @@ export default function GestionDocumental() {
                   </p>
                 </div>
               </div>
-              <button
+              <button aria-label="Cerrar ventana"
                 type="button"
                 onClick={() => setModalHistorialExp(null)}
                 className="text-slate-400 hover:text-white cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                <X aria-hidden="true" className="w-5 h-5" />
               </button>
             </div>
 

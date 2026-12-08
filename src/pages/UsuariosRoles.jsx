@@ -432,7 +432,7 @@ export default function UsuariosRoles() {
           <div className="bg-white p-4 rounded-xl border border-slate-200 flex flex-col md:flex-row gap-3">
             <div className="relative flex-1">
               <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input
+              <input aria-label="Buscar usuario"
                 type="text"
                 value={busqueda}
                 onChange={(e) => setBusqueda(e.target.value)}
@@ -441,7 +441,7 @@ export default function UsuariosRoles() {
               />
             </div>
 
-            <select
+            <select aria-label="Filtrar por rol"
               value={filtroRol}
               onChange={(e) => setFiltroRol(e.target.value)}
               className="px-3.5 py-2 border border-slate-300 rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-blue-600"
@@ -454,7 +454,7 @@ export default function UsuariosRoles() {
               ))}
             </select>
 
-            <select
+            <select aria-label="Filtrar por estado"
               value={filtroEstado}
               onChange={(e) => setFiltroEstado(e.target.value)}
               className="px-3.5 py-2 border border-slate-300 rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-blue-600"
@@ -629,7 +629,7 @@ export default function UsuariosRoles() {
                       const activo = Boolean(matrizEditada[r.id]?.[fila.clave]);
                       return (
                         <td key={r.id} className="py-4 px-6 text-center">
-                          <input
+                          <input aria-label={`${fila.clave} - ${r.nombre}`}
                             type="checkbox"
                             checked={activo}
                             disabled={!puedeEditarRol(r) || (!activo && !tienePermiso(fila.clave))}
@@ -677,20 +677,20 @@ export default function UsuariosRoles() {
               <h3 className="font-semibold text-sm">
                 {usuarioEditando ? 'Editar usuario de la agencia' : 'Registrar nuevo usuario'}
               </h3>
-              <button
+              <button aria-label="Cerrar ventana"
                 onClick={() => setModalUsuarioAbierto(false)}
                 className="text-slate-400 hover:text-white cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                <X aria-hidden="true" className="w-5 h-5" />
               </button>
             </div>
 
             <form onSubmit={handleGuardarUsuario} className="p-6 space-y-4">
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">
+                <label htmlFor="usuariosroles-campo-7" className="block text-sm font-medium text-slate-700 mb-1">
                   Nombre completo
                 </label>
-                <input
+                <input id="usuariosroles-campo-7"
                   type="text"
                   required
                   value={formUsuario.nombre_completo}
@@ -703,10 +703,10 @@ export default function UsuariosRoles() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">
+                <label htmlFor="usuariosroles-campo-8" className="block text-sm font-medium text-slate-700 mb-1">
                   Correo corporativo
                 </label>
-                <input
+                <input id="usuariosroles-campo-8"
                   type="email"
                   required
                   disabled={Boolean(usuarioEditando)}
@@ -721,10 +721,10 @@ export default function UsuariosRoles() {
 
               {!usuarioEditando && (
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">
+                  <label htmlFor="usuariosroles-campo-9" className="block text-sm font-medium text-slate-700 mb-1">
                     Contraseña inicial de acceso
                   </label>
-                  <input
+                  <input id="usuariosroles-campo-9"
                     type="password"
                     required
                     minLength={8}
@@ -739,10 +739,10 @@ export default function UsuariosRoles() {
               )}
 
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">
+                <label htmlFor="usuariosroles-campo-10" className="block text-sm font-medium text-slate-700 mb-1">
                   Teléfono
                 </label>
-                <input
+                <input id="usuariosroles-campo-10"
                   type="text"
                   value={formUsuario.telefono}
                   onChange={(e) =>
@@ -754,10 +754,10 @@ export default function UsuariosRoles() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">
+                <label htmlFor="usuariosroles-campo-11" className="block text-sm font-medium text-slate-700 mb-1">
                   Seleccionar rol
                 </label>
-                <select
+                <select id="usuariosroles-campo-11"
                   required
                   disabled={usuarioEditando?.id === perfilActual?.id}
                   value={formUsuario.rol_id}
@@ -805,20 +805,20 @@ export default function UsuariosRoles() {
                 <CheckSquare className="w-4 h-4 text-blue-400" />
                 <h3 className="font-semibold text-sm">Crear nuevo Rol personalizado</h3>
               </div>
-              <button
+              <button aria-label="Cerrar ventana"
                 onClick={() => setModalRolAbierto(false)}
                 className="text-slate-400 hover:text-white cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                <X aria-hidden="true" className="w-5 h-5" />
               </button>
             </div>
 
             <form onSubmit={handleCrearRol} className="p-6 space-y-4">
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">
+                <label htmlFor="usuariosroles-campo-12" className="block text-sm font-medium text-slate-700 mb-1">
                   Nombre del rol
                 </label>
-                <input
+                <input id="usuariosroles-campo-12"
                   type="text"
                   required
                   value={nuevoRolNombre}
@@ -829,10 +829,10 @@ export default function UsuariosRoles() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">
+                <label htmlFor="usuariosroles-campo-13" className="block text-sm font-medium text-slate-700 mb-1">
                   Descripción breve
                 </label>
-                <input
+                <input id="usuariosroles-campo-13"
                   type="text"
                   value={nuevoRolDesc}
                   onChange={(e) => setNuevoRolDesc(e.target.value)}

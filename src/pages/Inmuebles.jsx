@@ -510,6 +510,7 @@ export default function Inmuebles() {
         <div className="relative flex-1">
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
+            aria-label="Buscar inmueble"
             type="text"
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
@@ -519,6 +520,7 @@ export default function Inmuebles() {
         </div>
 
         <select
+          aria-label="Filtrar por tipo de inmueble"
           value={filtroTipoInmueble}
           onChange={(e) => setFiltroTipoInmueble(e.target.value)}
           className="px-3.5 py-2 border border-slate-300 rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-blue-600"
@@ -532,6 +534,7 @@ export default function Inmuebles() {
         </select>
 
         <select
+          aria-label="Filtrar por tipo de negocio"
           value={filtroTipoNegocio}
           onChange={(e) => setFiltroTipoNegocio(e.target.value)}
           className="px-3.5 py-2 border border-slate-300 rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-blue-600"
@@ -542,6 +545,7 @@ export default function Inmuebles() {
         </select>
 
         <select
+        	aria-label="Filtrar por estado"
           value={filtroEstado}
           onChange={(e) => setFiltroEstado(e.target.value)}
           className="px-3.5 py-2 border border-slate-300 rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-blue-600"
@@ -675,29 +679,29 @@ export default function Inmuebles() {
 
                         <td className="py-3 px-4 text-right">
                           <div className="inline-flex items-center gap-1.5">
-                            <button
+                            <button aria-label="Ver ficha rápida"
                               type="button"
                               onClick={() => setInmuebleDetalle(item)}
                               title="Ver ficha rápida"
                               className="p-1.5 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 cursor-pointer"
                             >
-                              <Eye className="w-3.5 h-3.5" />
+                              <Eye aria-hidden="true" className="w-3.5 h-3.5" />
                             </button>
-                            <button
+                            <button aria-label="Editar inmueble"
                               type="button"
                               onClick={() => abrirModalEditar(item)}
                               title="Editar inmueble"
                               className="p-1.5 rounded-lg border border-slate-300 hover:bg-amber-50 text-amber-700 cursor-pointer"
                             >
-                              <Edit3 className="w-3.5 h-3.5" />
+                              <Edit3 aria-hidden="true" className="w-3.5 h-3.5" />
                             </button>
-                            <button
+                            <button aria-label="Eliminar inmueble"
                               type="button"
                               onClick={() => eliminarInmueble(item)}
                               title="Eliminar inmueble"
                               className="p-1.5 rounded-lg border border-red-200 hover:bg-red-50 text-red-700 cursor-pointer"
                             >
-                              <Trash2 className="w-3.5 h-3.5" />
+                              <Trash2 aria-hidden="true" className="w-3.5 h-3.5" />
                             </button>
                           </div>
                         </td>
@@ -726,12 +730,12 @@ export default function Inmuebles() {
                   Completa los datos técnicos, galería multimedia y soportes internos
                 </p>
               </div>
-              <button
+              <button aria-label="Cerrar ventana"
                 type="button"
                 onClick={cerrarModalYLimpiar}
                 className="text-slate-400 hover:text-white cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                <X aria-hidden="true" className="w-5 h-5" />
               </button>
             </div>
 
@@ -780,10 +784,10 @@ export default function Inmuebles() {
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        <label htmlFor="inmuebles-campo-5" className="block text-xs font-semibold text-slate-700 mb-1">
                           Código consecutivo
                         </label>
-                        <input
+                        <input id="inmuebles-campo-5"
                           type="text"
                           value={form.codigo}
                           readOnly
@@ -793,10 +797,10 @@ export default function Inmuebles() {
                       </div>
 
                       <div className="sm:col-span-2">
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        <label htmlFor="inmuebles-campo-6" className="block text-xs font-semibold text-slate-700 mb-1">
                           Título comercial *
                         </label>
-                        <input
+                        <input id="inmuebles-campo-6"
                           type="text"
                           required
                           value={form.titulo}
@@ -809,10 +813,10 @@ export default function Inmuebles() {
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        <label htmlFor="inmuebles-campo-7" className="block text-xs font-semibold text-slate-700 mb-1">
                           Tipo de inmueble *
                         </label>
-                        <select
+                        <select id="inmuebles-campo-7"
                           value={form.tipo_inmueble}
                           onChange={(e) =>
                             setForm({ ...form, tipo_inmueble: e.target.value })
@@ -829,10 +833,10 @@ export default function Inmuebles() {
                       </div>
 
                       <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        <label htmlFor="inmuebles-campo-8" className="block text-xs font-semibold text-slate-700 mb-1">
                           Tipo de negocio *
                         </label>
-                        <select
+                        <select id="inmuebles-campo-8"
                           value={form.tipo_negocio}
                           onChange={(e) =>
                             setForm({ ...form, tipo_negocio: e.target.value })
@@ -845,10 +849,10 @@ export default function Inmuebles() {
                       </div>
 
                       <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        <label htmlFor="inmuebles-campo-9" className="block text-xs font-semibold text-slate-700 mb-1">
                           Precio (COP) *
                         </label>
-                        <input
+                        <input id="inmuebles-campo-9"
                           type="number"
                           required
                           min="0"
@@ -862,10 +866,10 @@ export default function Inmuebles() {
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        <label htmlFor="inmuebles-campo-10" className="block text-xs font-semibold text-slate-700 mb-1">
                           Agente a cargo
                         </label>
-                        <select
+                        <select id="inmuebles-campo-10"
                           value={form.agente_id}
                           onChange={(e) =>
                             setForm({ ...form, agente_id: e.target.value })
@@ -881,10 +885,10 @@ export default function Inmuebles() {
                       </div>
 
                       <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        <label htmlFor="inmuebles-campo-11" className="block text-xs font-semibold text-slate-700 mb-1">
                           Estado
                         </label>
-                        <select
+                        <select id="inmuebles-campo-11"
                           value={form.estado}
                           onChange={(e) => setForm({ ...form, estado: e.target.value })}
                           className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-blue-600"
@@ -905,10 +909,10 @@ export default function Inmuebles() {
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        <label htmlFor="inmuebles-campo-12" className="block text-xs font-semibold text-slate-700 mb-1">
                           Ciudad / Zona
                         </label>
-                        <input
+                        <input id="inmuebles-campo-12"
                           type="text"
                           value={form.ciudad}
                           onChange={(e) => setForm({ ...form, ciudad: e.target.value })}
@@ -918,10 +922,10 @@ export default function Inmuebles() {
                       </div>
 
                       <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        <label htmlFor="inmuebles-campo-13" className="block text-xs font-semibold text-slate-700 mb-1">
                           Dirección *
                         </label>
-                        <input
+                        <input id="inmuebles-campo-13"
                           type="text"
                           required
                           value={form.direccion}
@@ -936,10 +940,10 @@ export default function Inmuebles() {
 
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                       <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        <label htmlFor="inmuebles-campo-14" className="block text-xs font-semibold text-slate-700 mb-1">
                           Habitaciones
                         </label>
-                        <input
+                        <input id="inmuebles-campo-14"
                           type="number"
                           min="0"
                           value={form.habitaciones}
@@ -951,10 +955,10 @@ export default function Inmuebles() {
                       </div>
 
                       <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        <label htmlFor="inmuebles-campo-15" className="block text-xs font-semibold text-slate-700 mb-1">
                           Baños
                         </label>
-                        <input
+                        <input id="inmuebles-campo-15"
                           type="number"
                           min="0"
                           value={form.banos}
@@ -964,10 +968,10 @@ export default function Inmuebles() {
                       </div>
 
                       <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        <label htmlFor="inmuebles-campo-16" className="block text-xs font-semibold text-slate-700 mb-1">
                           Parqueadero
                         </label>
-                        <input
+                        <input id="inmuebles-campo-16"
                           type="number"
                           min="0"
                           value={form.parqueaderos}
@@ -979,10 +983,10 @@ export default function Inmuebles() {
                       </div>
 
                       <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        <label htmlFor="inmuebles-campo-17" className="block text-xs font-semibold text-slate-700 mb-1">
                           Área (m²)
                         </label>
-                        <input
+                        <input id="inmuebles-campo-17"
                           type="number"
                           min="0"
                           value={form.area_m2}
@@ -1032,7 +1036,7 @@ export default function Inmuebles() {
               {/* PESTAÑA 2: MULTIMEDIA */}
               {tabModal === 'multimedia' && (
                 <div className="space-y-4">
-                  <label className="border-2 border-dashed border-slate-300 hover:border-blue-500 rounded-2xl p-6 flex flex-col items-center justify-center text-center bg-slate-50 cursor-pointer transition">
+                  <label className="focus-within:ring-2 focus-within:ring-blue-600 border-2 border-dashed border-slate-300 hover:border-blue-500 rounded-2xl p-6 flex flex-col items-center justify-center text-center bg-slate-50 cursor-pointer transition">
                     {subiendoArchivo ? (
                       <Loader2 className="w-7 h-7 animate-spin text-blue-600 mb-2" />
                     ) : (
@@ -1052,7 +1056,7 @@ export default function Inmuebles() {
                       accept="image/png,image/jpeg,image/webp"
                       onChange={handleSubirFotos}
                       disabled={subiendoArchivo}
-                      className="hidden"
+                      className="sr-only"
                     />
                   </label>
 
@@ -1068,7 +1072,7 @@ export default function Inmuebles() {
                             alt={`Foto ${idx + 1}`}
                             className="w-full h-full object-cover"
                           />
-                          <button
+                          <button aria-label="Quitar fotografía"
                             type="button"
                             onClick={() =>
                               setForm((prev) => ({
@@ -1078,7 +1082,7 @@ export default function Inmuebles() {
                             }
                             className="absolute top-1.5 right-1.5 bg-slate-900/80 text-white p-1 rounded-md opacity-0 group-hover:opacity-100 transition cursor-pointer"
                           >
-                            <X className="w-3.5 h-3.5" />
+                            <X aria-hidden="true" className="w-3.5 h-3.5" />
                           </button>
                         </div>
                       ))}
@@ -1114,7 +1118,7 @@ export default function Inmuebles() {
                     <strong>Nota operativa:</strong> Los soportes legales son opcionales para publicar y <strong>nunca</strong> se muestran en el portal web público. Para expedientes de negocio completos usa el módulo <strong>Contratos / Gestión Documental</strong>.
                   </div>
 
-                  <label className="border-2 border-dashed border-slate-300 hover:border-blue-500 rounded-2xl p-6 flex flex-col items-center justify-center text-center bg-slate-50 cursor-pointer transition">
+                  <label className="focus-within:ring-2 focus-within:ring-blue-600 border-2 border-dashed border-slate-300 hover:border-blue-500 rounded-2xl p-6 flex flex-col items-center justify-center text-center bg-slate-50 cursor-pointer transition">
                     {subiendoArchivo ? (
                       <Loader2 className="w-7 h-7 animate-spin text-blue-600 mb-2" />
                     ) : (
@@ -1131,7 +1135,7 @@ export default function Inmuebles() {
                       accept=".pdf,.doc,.docx,.png,.jpg"
                       onChange={handleSubirDocumentoLegal}
                       disabled={subiendoArchivo}
-                      className="hidden"
+                      className="sr-only"
                     />
                   </label>
 
@@ -1223,12 +1227,12 @@ export default function Inmuebles() {
                 {inmuebleDetalle.codigo} •{' '}
                 {inmuebleDetalle.tipo_inmueble} ({inmuebleDetalle.tipo_negocio})
               </span>
-              <button
+              <button aria-label="Cerrar ventana"
                 type="button"
                 onClick={() => setInmuebleDetalle(null)}
                 className="text-slate-400 hover:text-white cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                <X aria-hidden="true" className="w-5 h-5" />
               </button>
             </div>
 

@@ -428,10 +428,10 @@ export default function Prospectos() {
       <div className="bg-white p-4 rounded-xl border border-slate-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         {global && (
         <div>
-          <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">
+          <label htmlFor="prospectos-campo-1" className="block text-[11px] font-bold uppercase text-slate-500 mb-1">
             Alcance
           </label>
-          <select
+          <select id="prospectos-campo-1"
             value={alcanceVista}
             onChange={(e) => setAlcanceVista(e.target.value)}
             className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-semibold bg-white outline-none focus:ring-2 focus:ring-blue-600"
@@ -443,10 +443,10 @@ export default function Prospectos() {
         )}
 
         <div>
-          <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">
+          <label htmlFor="prospectos-campo-2" className="block text-[11px] font-bold uppercase text-slate-500 mb-1">
             Tipo de operación
           </label>
-          <select
+          <select id="prospectos-campo-2"
             value={filtroTipo}
             onChange={(e) => setFiltroTipo(e.target.value)}
             className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-semibold bg-white outline-none focus:ring-2 focus:ring-blue-600"
@@ -458,12 +458,12 @@ export default function Prospectos() {
         </div>
 
         <div className="sm:col-span-2">
-          <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">
+          <label htmlFor="prospectos-campo-3" className="block text-[11px] font-bold uppercase text-slate-500 mb-1">
             Buscar prospecto
           </label>
           <div className="relative">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
+            <input id="prospectos-campo-3"
               type="text"
               value={busqueda}
               onChange={(e) => setBusqueda(e.target.value)}
@@ -599,7 +599,7 @@ export default function Prospectos() {
                                 onClick={(e) => e.stopPropagation()}
                                 className="pt-1"
                               >
-                                <select
+                                <select aria-label="Mover prospecto a etapa"
                                   value={card.etapa || etapas[0]?.id}
                                   onChange={(e) => moverProspectoEtapa(card.id, e.target.value)}
                                   className="w-full text-[11px] px-2 py-1 rounded-md border border-slate-200 bg-slate-50 text-slate-700 outline-none focus:border-blue-500 cursor-pointer"
@@ -723,7 +723,7 @@ export default function Prospectos() {
                     Registrar interacción
                   </h4>
 
-                  <select
+                  <select aria-label="Tipo de actividad"
                     value={actividadForm.tipo_actividad}
                     onChange={(e) =>
                       setActividadForm({
@@ -739,7 +739,7 @@ export default function Prospectos() {
                   </select>
                 </div>
 
-                <textarea
+                <textarea aria-label="Detalle de actividad"
                   rows={2}
                   required
                   value={actividadForm.detalle}
@@ -809,22 +809,22 @@ export default function Prospectos() {
           <div className="bg-white rounded-2xl max-w-lg w-full shadow-2xl max-h-[90vh] overflow-y-auto">
             <div className="bg-slate-900 px-6 py-4 flex items-center justify-between text-white">
               <h3 className="font-bold text-sm">Registrar nuevo prospecto</h3>
-              <button
+              <button aria-label="Cerrar ventana"
                 type="button"
                 onClick={() => setModalCrearAbierto(false)}
                 className="text-slate-400 hover:text-white cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                <X aria-hidden="true" className="w-5 h-5" />
               </button>
             </div>
 
             <form onSubmit={handleCrearProspecto} className="p-6 space-y-4">
 {mensaje.tipo==='error' && <p className="text-red-700 text-sm">{mensaje.texto}</p>}
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label htmlFor="prospectos-campo-10" className="block text-xs font-semibold text-slate-700 mb-1">
                   Nombre completo del cliente *
                 </label>
-                <input
+                <input id="prospectos-campo-10"
                   type="text"
                   required
                   value={formProspecto.nombre}
@@ -838,10 +838,10 @@ export default function Prospectos() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label htmlFor="prospectos-campo-11" className="block text-xs font-semibold text-slate-700 mb-1">
                     Teléfono / WhatsApp *
                   </label>
-                  <input
+                  <input id="prospectos-campo-11"
                     type="text"
                     required
                     value={formProspecto.telefono}
@@ -854,10 +854,10 @@ export default function Prospectos() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label htmlFor="prospectos-campo-12" className="block text-xs font-semibold text-slate-700 mb-1">
                     Correo electrónico
                   </label>
-                  <input
+                  <input id="prospectos-campo-12"
                     type="email"
                     value={formProspecto.correo}
                     onChange={(e) =>
@@ -871,10 +871,10 @@ export default function Prospectos() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label htmlFor="prospectos-campo-13" className="block text-xs font-semibold text-slate-700 mb-1">
                     Tipo de operación
                   </label>
-                  <select
+                  <select id="prospectos-campo-13"
                     value={formProspecto.tipo_interes}
                     onChange={(e) =>
                       setFormProspecto({ ...formProspecto, tipo_interes: e.target.value })
@@ -887,10 +887,10 @@ export default function Prospectos() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label htmlFor="prospectos-campo-14" className="block text-xs font-semibold text-slate-700 mb-1">
                     Etapa inicial
                   </label>
-                  <select
+                  <select id="prospectos-campo-14"
                     value={formProspecto.etapa}
                     onChange={(e) =>
                       setFormProspecto({ ...formProspecto, etapa: e.target.value })
@@ -907,10 +907,10 @@ export default function Prospectos() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label htmlFor="prospectos-campo-15" className="block text-xs font-semibold text-slate-700 mb-1">
                   Inmueble de interés
                 </label>
-                <select value={formProspecto.inmueble_id || ''} onChange={e => setFormProspecto(f => ({...f, inmueble_id: e.target.value}))} className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+                <select id="prospectos-campo-15" value={formProspecto.inmueble_id || ''} onChange={e => setFormProspecto(f => ({...f, inmueble_id: e.target.value}))} className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm bg-white">
                   <option value="">Sin inmueble asignado</option>
                   {inmuebles.map(i => <option key={i.id} value={i.id}>{i.codigo} - {i.titulo}</option>)}
                 </select>
@@ -918,10 +918,10 @@ export default function Prospectos() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label htmlFor="prospectos-campo-16" className="block text-xs font-semibold text-slate-700 mb-1">
                     Agente asignado
                   </label>
-                  <select
+                  <select id="prospectos-campo-16"
                     disabled={!global}
                   value={formProspecto.agente_id}
                     onChange={(e) =>
@@ -938,10 +938,10 @@ export default function Prospectos() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label htmlFor="prospectos-campo-17" className="block text-xs font-semibold text-slate-700 mb-1">
                     Comisión estimada (COP)
                   </label>
-                  <input
+                  <input id="prospectos-campo-17"
                     type="number"
                     min="0"
                     value={formProspecto.comision_estimada}
@@ -996,13 +996,13 @@ export default function Prospectos() {
                   <div className="p-4 flex flex-wrap items-center gap-3 border-l-4" style={{borderLeftColor:et.color||'#64748b'}}>
                     <span className="bg-slate-100 rounded-lg px-2.5 py-2 text-xs font-bold text-slate-600">{String(idx+1).padStart(2,'0')}</span>
                     <input aria-label="Color de etapa" type="color" value={et.color||'#64748b'} onChange={e=>editarEtapa(idx,{color:e.target.value})} className="w-9 h-9 rounded-lg cursor-pointer border border-slate-200 p-1"/>
-                    <div className="flex-1 min-w-36"><label className="block text-[10px] uppercase font-bold text-slate-500 mb-1">Nombre de etapa</label><input required value={et.nombre} onChange={e=>editarEtapa(idx,{nombre:e.target.value})} className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm font-semibold focus:ring-2 focus:ring-blue-500 outline-none"/></div>
-                    <div className="flex items-center gap-1"><button type="button" title="Subir etapa" disabled={idx===0} onClick={()=>reordenar(idx,-1)} className="p-2 border border-slate-200 rounded-lg hover:bg-slate-50 disabled:opacity-30">↑</button><button type="button" title="Bajar etapa" disabled={idx===etapasEditables.length-1} onClick={()=>reordenar(idx,1)} className="p-2 border border-slate-200 rounded-lg hover:bg-slate-50 disabled:opacity-30">↓</button><button type="button" disabled={etapasEditables.length===1||prospectos.some(p=>p.etapa===et.id)} onClick={()=>setEtapasEditables(prev=>prev.filter(x=>x.id!==et.id))} className="p-2 text-xs font-semibold text-red-600 hover:bg-red-50 rounded-lg disabled:opacity-30">Eliminar</button></div>
+                    <div className="flex-1 min-w-36"><label htmlFor={`prospecto-etapa-${et.id}`} className="block text-[10px] uppercase font-bold text-slate-500 mb-1">Nombre de etapa</label><input id={`prospecto-etapa-${et.id}`} required value={et.nombre} onChange={e=>editarEtapa(idx,{nombre:e.target.value})} className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm font-semibold focus:ring-2 focus:ring-blue-500 outline-none"/></div>
+                    <div className="flex items-center gap-1"><button type="button" title="Subir etapa" aria-label="Subir etapa" disabled={idx===0} onClick={()=>reordenar(idx,-1)} className="p-2 border border-slate-200 rounded-lg hover:bg-slate-50 disabled:opacity-30">↑</button><button type="button" title="Bajar etapa" aria-label="Bajar etapa" disabled={idx===etapasEditables.length-1} onClick={()=>reordenar(idx,1)} className="p-2 border border-slate-200 rounded-lg hover:bg-slate-50 disabled:opacity-30">↓</button><button type="button" disabled={etapasEditables.length===1||prospectos.some(p=>p.etapa===et.id)} onClick={()=>setEtapasEditables(prev=>prev.filter(x=>x.id!==et.id))} className="p-2 text-xs font-semibold text-red-600 hover:bg-red-50 rounded-lg disabled:opacity-30">Eliminar</button></div>
                   </div>
                   <button type="button" aria-expanded={!etapasPlegadas[et.id]} onClick={()=>setEtapasPlegadas(prev=>({...prev,[et.id]:!prev[et.id]}))} className="w-full flex items-center justify-between px-4 py-3 bg-slate-50 border-y border-slate-100 text-xs font-semibold text-slate-700"><span>Requisitos de avance · {(et.requisitos||[]).length}</span><span>{etapasPlegadas[et.id]?'Mostrar +':'Ocultar −'}</span></button>
                   <div className={etapasPlegadas[et.id]?'hidden':'p-4 space-y-3'}>
                     {!(et.requisitos||[]).length && <p className="text-xs text-slate-500">Sin requisitos configurados.</p>}
-                    {(et.requisitos||[]).map((r,j)=><div key={r.id} className="flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 p-2.5"><input required={!etapasPlegadas[et.id]} placeholder="Nombre del requisito" value={r.nombre} onChange={e=>editarEtapa(idx,{requisitos:et.requisitos.map((x,k)=>k===j?{...x,nombre:e.target.value}:x)})} className="flex-1 min-w-36 border border-slate-200 rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500"/><label className="flex items-center gap-2 text-xs font-semibold text-slate-600"><input type="checkbox" checked={r.obligatorio} onChange={e=>editarEtapa(idx,{requisitos:et.requisitos.map((x,k)=>k===j?{...x,obligatorio:e.target.checked}:x)})} className="accent-blue-600"/>Obligatorio</label><button type="button" className="text-red-600 text-xs font-semibold p-2 hover:bg-red-50 rounded-lg" onClick={()=>editarEtapa(idx,{requisitos:et.requisitos.filter(x=>x.id!==r.id)})}>Quitar</button></div>)}
+                    {(et.requisitos||[]).map((r,j)=><div key={r.id} className="flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 p-2.5"><input aria-label="Nombre del requisito" required={!etapasPlegadas[et.id]} placeholder="Nombre del requisito" value={r.nombre} onChange={e=>editarEtapa(idx,{requisitos:et.requisitos.map((x,k)=>k===j?{...x,nombre:e.target.value}:x)})} className="flex-1 min-w-36 border border-slate-200 rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500"/><label className="flex items-center gap-2 text-xs font-semibold text-slate-600"><input type="checkbox" checked={r.obligatorio} onChange={e=>editarEtapa(idx,{requisitos:et.requisitos.map((x,k)=>k===j?{...x,obligatorio:e.target.checked}:x)})} className="accent-blue-600"/>Obligatorio</label><button type="button" className="text-red-600 text-xs font-semibold p-2 hover:bg-red-50 rounded-lg" onClick={()=>editarEtapa(idx,{requisitos:et.requisitos.filter(x=>x.id!==r.id)})}>Quitar</button></div>)}
                     <button type="button" className="inline-flex items-center gap-1.5 text-blue-700 text-xs font-semibold rounded-lg bg-blue-50 px-3 py-2 hover:bg-blue-100" onClick={()=>editarEtapa(idx,{requisitos:[...(et.requisitos||[]),{id:crypto.randomUUID(),nombre:'',obligatorio:false}]})}><Plus className="w-4 h-4"/> Agregar requisito</button>
                   </div>
                 </div>)}
