@@ -28,6 +28,11 @@ export default function Prospectos() {
   const { agencia, perfil, recargarPerfil, tienePermiso } = useAuth();
 
   const global = tienePermiso('ver_todos_prospectos');
+  const puedeEliminar = global && tienePermiso('gestionar_usuarios_roles');
+  const [vistaArchivo, setVistaArchivo] = useState(false);
+  const [accionArchivo, setAccionArchivo] = useState(null);
+  const [motivoArchivo, setMotivoArchivo] = useState('');
+  const [errorArchivo, setErrorArchivo] = useState('');
   const configura = tienePermiso('configurar_flujos_kanban');
   const [etapas, setEtapas] = useState(ETAPAS_DEFAULT);
   const [prospectos, setProspectos] = useState([]);
@@ -106,7 +111,7 @@ export default function Prospectos() {
       const [resProsp, resBit, resInm, resAg, resReq] = await Promise.all([
         supabase
           .from('prospectos')
-          .select('*, agente:perfiles(id, nombre_completo), inmueble:inmuebles!prospectos_inmueble_id_fkey(id, codigo, titulo)')
+          .select('*, agente:perfiles!prospectos_agente_id_fkey(id, nombre_completo), inmueble:inmuebles!prospectos_inmueble_id_fkey(id, codigo, titulo)')
           .eq('agencia_id', agencia.id)
           .order('created_at', { ascending: false }),
         supabase
@@ -149,6 +154,7 @@ export default function Prospectos() {
   // Prospectos filtrados
   const prospectosFiltrados = useMemo(() => {
     return prospectos.filter((p) => {
+      if (Boolean(p.archivado) !== vistaArchivo) return false;
       if ((!global || alcanceVista === 'PROPIOS') && perfil?.id && p.agente_id !== perfil.id) {
         return false;
       }
@@ -167,7 +173,7 @@ export default function Prospectos() {
       }
       return true;
     });
-  }, [prospectos, global, alcanceVista, perfil?.id, filtroTipo, busqueda]);
+  }, [prospectos, global, alcanceVista, perfil?.id, filtroTipo, busqueda, vistaArchivo]);
 
   // Abrir modal crear prospecto (opcionalmente preseleccionando columna)
   const abrirModalNuevo = (etapaInicial = etapas[0]?.id || 'nuevo') => {
@@ -211,7 +217,7 @@ export default function Prospectos() {
           proximo_seguimiento: formProspecto.proximo_seguimiento || null,
           notas: formProspecto.notas.trim(),
         })
-        .select('*, agente:perfiles(id, nombre_completo), inmueble:inmuebles!prospectos_inmueble_id_fkey(id, codigo, titulo)')
+        .select('*, agente:perfiles!prospectos_agente_id_fkey(id, nombre_completo), inmueble:inmuebles!prospectos_inmueble_id_fkey(id, codigo, titulo)')
         .single();
 
       if (error) throw error;
@@ -232,7 +238,7 @@ export default function Prospectos() {
   // Mover prospecto de etapa (Drag & Drop o selector)
   const moverProspectoEtapa = async (prospectoId, nuevaEtapaId) => {
     const item = prospectos.find((p) => p.id === prospectoId);
-    if (!item || item.etapa === nuevaEtapaId) return;
+    if (!item || item.archivado || item.etapa === nuevaEtapaId) return;
 
 
     if (ocupado) return;
@@ -259,7 +265,7 @@ export default function Prospectos() {
   };
   const cumplido = (p, etapa, r) => requisitos.some(x=>x.prospecto_id===p.id && x.etapa_id===etapa && x.requisito_id===r && x.completado);
   const cambiarRequisito = async (p,r,valor) => {
-    if(ocupado) return;
+    if(p.archivado || ocupado) return;
     setOcupado(true);
     try {
       const {error}=await supabase.rpc('actualizar_requisito_prospecto',{p_prospecto_id:p.id,p_etapa_id:p.etapa,p_requisito_id:r.id,p_completado:valor});
@@ -268,7 +274,7 @@ export default function Prospectos() {
     } catch(err){setMensaje({tipo:'error',texto:err.message});} finally {setOcupado(false);}
   };
   const actualizarSeguimiento = async (p, cambios) => {
-    if(ocupado) return;
+    if(p.archivado || ocupado) return;
     setOcupado(true);
     try {
       const {error}=await supabase.from('prospectos').update(cambios).eq('id',p.id).select('id').single();
@@ -283,7 +289,7 @@ export default function Prospectos() {
   // Guardar nueva entrada en la bitácora del prospecto
   const handleGuardarBitacora = async (e) => {
     e.preventDefault();
-    if (!prospectoSeleccionado?.id || !actividadForm.detalle.trim() || !agencia?.id) return;
+    if (!prospectoSeleccionado?.id || prospectoSeleccionado.archivado || !actividadForm.detalle.trim() || !agencia?.id) return;
 
     setGuardandoBitacora(true);
     try {
@@ -308,6 +314,27 @@ export default function Prospectos() {
     } finally {
       setGuardandoBitacora(false);
     }
+  };
+
+  const gestionarArchivo = async (e) => {
+    e.preventDefault();
+    if (!accionArchivo || ocupado) return;
+    setOcupado(true); setErrorArchivo('');
+    try {
+      const {error} = await supabase.rpc('gestionar_estado_prospecto', {
+        p_prospecto_id: accionArchivo.id, p_accion: accionArchivo.accion,
+        p_motivo: accionArchivo.accion === 'archivar' ? motivoArchivo.trim() : null
+      });
+      if (error) throw error;
+      setAccionArchivo(null); setProspectoSeleccionado(null);
+      const actualizado = await cargarDatos();
+      if (actualizado) setMensaje({tipo:'exito',texto:'Acción realizada correctamente.'});
+    } catch(err) { setErrorArchivo(err.message); }
+    finally { setOcupado(false); }
+  };
+  const abrirAccion = (accion) => {
+    setMotivoArchivo(''); setErrorArchivo('');
+    setAccionArchivo({id:prospectoSeleccionado.id,nombre:prospectoSeleccionado.nombre_cliente,accion});
   };
 
   // Guardar etapas personalizadas del flujo
@@ -474,6 +501,13 @@ export default function Prospectos() {
         </div>
       </div>
 
+      <div className="flex gap-2 flex-wrap">
+        {[false,true].map(v=><button key={String(v)} type="button" aria-pressed={vistaArchivo===v} onClick={()=>{setVistaArchivo(v);setProspectoSeleccionado(null);}} className={`px-4 py-2 rounded-lg border text-sm font-semibold ${vistaArchivo===v?'bg-slate-900 text-white':'bg-white text-slate-700 border-slate-200'}`}>{v?'Archivados':'Activos'}</button>)}
+      </div>
+      {vistaArchivo ? <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
+        <h2 className="font-bold text-sm">Prospectos archivados</h2>
+        {cargando ? <Loader2 className="animate-spin"/> : !prospectosFiltrados.length ? <p className="text-sm text-slate-500">No hay prospectos archivados.</p> : prospectosFiltrados.map(p=><button key={p.id} type="button" onClick={()=>setProspectoSeleccionado(p)} className="w-full text-left border border-slate-200 rounded-xl p-4 hover:border-blue-500"><p className="font-semibold">{p.nombre_cliente}</p><p className="text-xs text-slate-600">{p.agente?.nombre_completo} · {etapas.find(e=>e.id===p.etapa)?.nombre || p.etapa}</p><p className="text-sm mt-2 break-words">{p.motivo_archivo}</p><p className="text-xs text-slate-500">{p.archivado_en && new Date(p.archivado_en).toLocaleString('es-CO')} · Ver detalle</p></button>)}
+      </div> : <>
       {/* Tablero Kanban */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
         <div className="bg-slate-900 px-6 py-3.5 flex items-center justify-between">
@@ -636,6 +670,7 @@ export default function Prospectos() {
         )}
       </div>
 
+      </>}
       {/* ==================== PANEL DESPLEGABLE: DETALLE Y BITÁCORA DEL PROSPECTO ==================== */}
       {prospectoSeleccionado && (
         <div ref={detalleRef} className="scroll-mt-24 bg-white rounded-2xl border-2 border-slate-900 shadow-lg overflow-hidden">
@@ -658,16 +693,21 @@ export default function Prospectos() {
             </button>
           </div>
 
+          <div className="px-6 pt-4 flex flex-wrap gap-2 items-center">
+            {prospectoSeleccionado.archivado && <p className="w-full text-sm text-amber-700 break-words">Archivado · {prospectoSeleccionado.motivo_archivo}. Restaura el prospecto para editarlo.</p>}
+            <button type="button" disabled={ocupado||guardandoBitacora} onClick={()=>abrirAccion(prospectoSeleccionado.archivado?'restaurar':'archivar')} className="border border-slate-300 rounded-lg px-3 py-2 text-xs font-semibold">{prospectoSeleccionado.archivado?'Restaurar prospecto':'Archivar prospecto'}</button>
+            {puedeEliminar && <button type="button" disabled={ocupado||guardandoBitacora} onClick={()=>abrirAccion('eliminar')} className="border border-red-200 text-red-700 rounded-lg px-3 py-2 text-xs font-semibold">Eliminar definitivamente</button>}
+          </div>
           <div className="p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
             {/* Columna Izquierda: Datos del cliente + Inmueble(s) de interés */}
             <div className="lg:col-span-5 space-y-4">
               <div className="bg-slate-50 rounded-xl border border-slate-200 p-4 space-y-3">
                 <h4 className="font-bold text-sm">Seguimiento y requisitos</h4>
-                <label className="block text-xs">Prioridad<select disabled={ocupado} className="block w-full border rounded-lg p-2 bg-white" value={prospectoSeleccionado.prioridad || 'media'} onChange={e=>actualizarSeguimiento(prospectoSeleccionado,{prioridad:e.target.value})}><option value="baja">Baja</option><option value="media">Media</option><option value="alta">Alta</option></select></label>
-                <label className="block text-xs">Próximo seguimiento<input disabled={ocupado} type="date" className="block w-full border rounded-lg p-2 bg-white" value={fechaBorrador} min="0001-01-01" max="9999-12-31" onChange={e=>setFechaBorrador(e.target.value)}/></label>
-                <button type="button" disabled={ocupado || fechaBorrador === (prospectoSeleccionado.proximo_seguimiento || '') || (fechaBorrador !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(fechaBorrador))} className="rounded-lg bg-slate-900 text-white px-3 py-2 text-xs disabled:opacity-50" onClick={()=>actualizarSeguimiento(prospectoSeleccionado,{proximo_seguimiento:fechaBorrador || null})}>Guardar fecha</button>
+                <label className="block text-xs">Prioridad<select disabled={ocupado || prospectoSeleccionado?.archivado} className="block w-full border rounded-lg p-2 bg-white" value={prospectoSeleccionado.prioridad || 'media'} onChange={e=>actualizarSeguimiento(prospectoSeleccionado,{prioridad:e.target.value})}><option value="baja">Baja</option><option value="media">Media</option><option value="alta">Alta</option></select></label>
+                <label className="block text-xs">Próximo seguimiento<input disabled={ocupado || prospectoSeleccionado?.archivado} type="date" className="block w-full border rounded-lg p-2 bg-white" value={fechaBorrador} min="0001-01-01" max="9999-12-31" onChange={e=>setFechaBorrador(e.target.value)}/></label>
+                <button type="button" disabled={ocupado || prospectoSeleccionado.archivado || fechaBorrador === (prospectoSeleccionado.proximo_seguimiento || '') || (fechaBorrador !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(fechaBorrador))} className="rounded-lg bg-slate-900 text-white px-3 py-2 text-xs disabled:opacity-50" onClick={()=>actualizarSeguimiento(prospectoSeleccionado,{proximo_seguimiento:fechaBorrador || null})}>Guardar fecha</button>
                 <p className="font-semibold text-xs">{etapas.find(e=>e.id===prospectoSeleccionado.etapa)?.nombre}</p>
-                {(etapas.find(e=>e.id===prospectoSeleccionado.etapa)?.requisitos || []).map(r=><label key={r.id} className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={ocupado} checked={cumplido(prospectoSeleccionado,prospectoSeleccionado.etapa,r.id)} onChange={e=>cambiarRequisito(prospectoSeleccionado,r,e.target.checked)}/><span className="flex-1">{r.nombre}</span><span className="text-xs text-slate-500">{r.obligatorio?'Obligatorio':'Opcional'}</span></label>)}
+                {(etapas.find(e=>e.id===prospectoSeleccionado.etapa)?.requisitos || []).map(r=><label key={r.id} className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={ocupado || prospectoSeleccionado?.archivado} checked={cumplido(prospectoSeleccionado,prospectoSeleccionado.etapa,r.id)} onChange={e=>cambiarRequisito(prospectoSeleccionado,r,e.target.checked)}/><span className="flex-1">{r.nombre}</span><span className="text-xs text-slate-500">{r.obligatorio?'Obligatorio':'Opcional'}</span></label>)}
                 {!(etapas.find(e=>e.id===prospectoSeleccionado.etapa)?.requisitos || []).length && <p className="text-xs text-slate-500">Sin requisitos configurados.</p>}
               </div>
               <div className="bg-slate-50 rounded-xl border border-slate-200 p-4 space-y-2.5">
@@ -713,7 +753,7 @@ export default function Prospectos() {
 
             {/* Columna Derecha: Bitácora de interacciones + Historial Cronológico */}
             <div className="lg:col-span-7 space-y-5">
-              <form
+              {!prospectoSeleccionado.archivado && <form
                 onSubmit={handleGuardarBitacora}
                 className="bg-slate-50 rounded-xl border border-slate-200 p-4 space-y-3"
               >
@@ -764,7 +804,7 @@ export default function Prospectos() {
                     Registrar actividad
                   </button>
                 </div>
-              </form>
+              </form>}
 
               <div ref={historialRef} className="space-y-3 scroll-mt-4">
                 <div className="flex items-center justify-between gap-2">
@@ -784,7 +824,7 @@ export default function Prospectos() {
                   ) : historialFiltrado.map((ev) => {
                     const sistema = ev.tipo_interaccion === 'Sistema';
                     const Icono = sistema ? Clock : ev.tipo_interaccion === 'Llamada' ? Phone : ev.tipo_interaccion === 'Correo' ? Mail : MessageSquare;
-                    const titulo = sistema ? (ev.detalle?.startsWith('Etapa actualizada') ? 'Cambio de etapa' : ev.detalle?.startsWith('Prospecto registrado') ? 'Prospecto creado' : 'Evento del sistema') : ev.tipo_interaccion;
+                    const titulo = sistema ? (ev.detalle?.startsWith('Prospecto archivado') ? 'Prospecto archivado' : ev.detalle?.startsWith('Prospecto restaurado') ? 'Prospecto restaurado' : ev.detalle?.startsWith('Etapa actualizada') ? 'Cambio de etapa' : ev.detalle?.startsWith('Prospecto registrado') ? 'Prospecto creado' : 'Evento del sistema') : ev.tipo_interaccion;
                     return (
                       <div key={ev.id} className={`flex items-start gap-3 p-4 ${sistema ? 'bg-slate-50' : 'bg-white'}`}>
                         <div className={`shrink-0 rounded-full p-2 ${sistema ? 'bg-slate-200 text-slate-500' : ev.tipo_interaccion === 'WhatsApp' ? 'bg-emerald-100 text-emerald-700' : 'bg-blue-100 text-blue-700'}`}><Icono className="w-4 h-4" /></div>
@@ -803,6 +843,13 @@ export default function Prospectos() {
         </div>
       )}
 
+      {accionArchivo && <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4"><form role="dialog" aria-modal="true" aria-label="Gestionar prospecto" onSubmit={gestionarArchivo} className="bg-white rounded-2xl p-6 w-full max-w-md space-y-4 shadow-xl">
+        <h3 className="font-bold text-lg">{accionArchivo.accion==='eliminar'?'Eliminar definitivamente':accionArchivo.accion==='archivar'?'Archivar prospecto':'Restaurar prospecto'}</h3>
+        <p className="text-sm break-words">{accionArchivo.nombre}</p>
+        {accionArchivo.accion==='archivar'?<label className="block text-sm">Motivo de archivado<textarea required maxLength={500} value={motivoArchivo} onChange={e=>setMotivoArchivo(e.target.value)} className="block w-full border rounded-lg p-3 mt-2" rows={3}/></label>:<p className="text-sm text-slate-600">{accionArchivo.accion==='eliminar'?'Esta acción es irreversible. Se eliminarán también las interacciones y requisitos. Si existen expedientes u operaciones asociados, no se permitirá eliminar.':'El prospecto volverá a su etapa anterior con su historial.'}</p>}
+        {errorArchivo && <p role="alert" className="text-sm text-red-700">{errorArchivo}</p>}
+        <div className="flex justify-end gap-2"><button type="button" disabled={ocupado} onClick={()=>setAccionArchivo(null)} className="border rounded-lg px-4 py-2 text-sm">Cancelar</button><button type="submit" disabled={ocupado||(accionArchivo.accion==='archivar'&&!motivoArchivo.trim())} className={`rounded-lg px-4 py-2 text-sm text-white disabled:opacity-50 ${accionArchivo.accion==='eliminar'?'bg-red-700':'bg-slate-900'}`}>{ocupado?'Procesando…':'Confirmar'}</button></div>
+      </form></div>}
       {/* ==================== MODAL NUEVO PROSPECTO ==================== */}
       {modalCrearAbierto && (
         <div className="fixed inset-0 bg-slate-900/60 z-40 flex items-center justify-center p-4">
