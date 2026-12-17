@@ -102,7 +102,7 @@ export default function Layout() {
               <img
                 src={agencia.logo_administrativo_url}
                 alt={agencia.nombre_administrativo || agencia.nombre}
-                className="w-9 h-9 rounded-lg object-contain bg-white p-0.5 shrink-0"
+                className="w-9 h-9 rounded-lg object-contain shrink-0"
               />
             ) : (
               <div className="w-9 h-9 rounded-lg bg-slate-800 flex items-center justify-center shrink-0">
