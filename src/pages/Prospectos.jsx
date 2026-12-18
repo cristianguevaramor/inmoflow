@@ -45,8 +45,9 @@ export default function Prospectos() {
   const [mensaje, setMensaje] = useState({ tipo: '', texto: '' });
 
   // Filtros superiores del wireframe
-  const [alcanceVista, setAlcanceVista] = useState('TODOS'); // 'TODOS' | 'PROPIOS'
+  const [alcanceVista, setAlcanceVista] = useState('TODOS'); // 'TODOS' | 'PROPIOS' | id de agente
   const [filtroTipo, setFiltroTipo] = useState('TODOS'); // 'TODOS' | 'Venta' | 'Arriendo'
+  const [filtroPrioridad, setFiltroPrioridad] = useState('TODAS'); // 'TODAS' | 'alta' | 'media' | 'baja'
   const [busqueda, setBusqueda] = useState('');
 
   // Drag & drop
@@ -151,11 +152,58 @@ export default function Prospectos() {
     cargarDatos();
   }, [agencia?.id, perfil?.id, global]);
 
+  // El selector solo usa perfiles y prospectos ya autorizados por la consulta existente.
+  // Incluir responsables históricos aunque no estén activos en el selector de creación.
+  const agentesFiltro = useMemo(() => {
+    if (!global) return [];
+    const porId = new Map();
+    for (const a of agentes) {
+      if (a.id && a.id !== perfil?.id) porId.set(a.id, a.nombre_completo || 'Agente sin nombre');
+    }
+    for (const p of prospectos) {
+      if (p.agente_id && p.agente_id !== perfil?.id && !porId.has(p.agente_id)) {
+        porId.set(p.agente_id, p.agente?.nombre_completo || ('Agente no disponible · ' + String(p.agente_id).slice(-8)));
+      }
+    }
+    return [...porId.entries()]
+      .map(([id, nombre]) => ({ id, nombre }))
+      .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' }));
+  }, [agentes, prospectos, global, perfil?.id]);
+
+  // Restablecer el alcance al cambiar de agencia, usuario o permiso.
+  useEffect(() => {
+    setAlcanceVista('TODOS');
+  }, [agencia?.id, perfil?.id, global]);
+
+  // Si el agente seleccionado ya no está en el catálogo autorizado, volver a Todos.
+  useEffect(() => {
+    if (!cargando && global && alcanceVista !== 'TODOS' && alcanceVista !== 'PROPIOS' &&
+        !agentesFiltro.some(a => a.id === alcanceVista)) {
+      setAlcanceVista('TODOS');
+    }
+  }, [cargando, global, alcanceVista, agentesFiltro]);
+
+  const hayFiltros = (global && alcanceVista !== 'TODOS') || filtroTipo !== 'TODOS' ||
+    filtroPrioridad !== 'TODAS' || busqueda !== '';
+
+  const limpiarFiltros = () => {
+    setAlcanceVista('TODOS');
+    setFiltroTipo('TODOS');
+    setFiltroPrioridad('TODAS');
+    setBusqueda('');
+  };
+
   // Prospectos filtrados
   const prospectosFiltrados = useMemo(() => {
     return prospectos.filter((p) => {
       if (Boolean(p.archivado) !== vistaArchivo) return false;
-      if ((!global || alcanceVista === 'PROPIOS') && perfil?.id && p.agente_id !== perfil.id) {
+      if (!global || alcanceVista === 'PROPIOS') {
+        if (!perfil?.id || p.agente_id !== perfil.id) return false;
+      } else if (alcanceVista !== 'TODOS' && p.agente_id !== alcanceVista) {
+        return false;
+      }
+      // La prioridad sin asignar se muestra como media en la tarjeta actual.
+      if (filtroPrioridad !== 'TODAS' && (p.prioridad || 'media').toLowerCase() !== filtroPrioridad) {
         return false;
       }
       if (
@@ -173,7 +221,7 @@ export default function Prospectos() {
       }
       return true;
     });
-  }, [prospectos, global, alcanceVista, perfil?.id, filtroTipo, busqueda, vistaArchivo]);
+  }, [prospectos, global, alcanceVista, perfil?.id, filtroTipo, filtroPrioridad, busqueda, vistaArchivo]);
 
   // Abrir modal crear prospecto (opcionalmente preseleccionando columna)
   const abrirModalNuevo = (etapaInicial = etapas[0]?.id || 'nuevo') => {
@@ -452,11 +500,12 @@ export default function Prospectos() {
       )}
 
       {/* Barra de Filtros y Búsqueda del Wireframe */}
-      <div className="bg-white p-4 rounded-xl border border-slate-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-3">
+        <div className={`grid grid-cols-1 sm:grid-cols-2 ${global ? 'lg:grid-cols-5' : 'lg:grid-cols-4'} gap-3`}>
         {global && (
         <div>
           <label htmlFor="prospectos-campo-1" className="block text-[11px] font-bold uppercase text-slate-500 mb-1">
-            Alcance
+            Agente
           </label>
           <select id="prospectos-campo-1"
             value={alcanceVista}
@@ -465,6 +514,7 @@ export default function Prospectos() {
           >
             <option value="TODOS">Todos los agentes</option>
             <option value="PROPIOS">Mis prospectos</option>
+            {agentesFiltro.map(a => <option key={a.id} value={a.id}>{a.nombre}</option>)}
           </select>
         </div>
         )}
@@ -484,6 +534,22 @@ export default function Prospectos() {
           </select>
         </div>
 
+        <div>
+          <label htmlFor="prospectos-filtro-prioridad" className="block text-[11px] font-bold uppercase text-slate-500 mb-1">
+            Prioridad
+          </label>
+          <select id="prospectos-filtro-prioridad"
+            value={filtroPrioridad}
+            onChange={(e) => setFiltroPrioridad(e.target.value)}
+            className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-semibold bg-white outline-none focus:ring-2 focus:ring-blue-600"
+          >
+            <option value="TODAS">Todas las prioridades</option>
+            <option value="alta">Alta</option>
+            <option value="media">Media</option>
+            <option value="baja">Baja</option>
+          </select>
+        </div>
+
         <div className="sm:col-span-2">
           <label htmlFor="prospectos-campo-3" className="block text-[11px] font-bold uppercase text-slate-500 mb-1">
             Buscar prospecto
@@ -499,6 +565,21 @@ export default function Prospectos() {
             />
           </div>
         </div>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+          <span className="text-xs text-slate-600" role="status">
+            {cargando ? 'Cargando prospectos...' : `${prospectosFiltrados.length} ${prospectosFiltrados.length === 1 ? 'prospecto' : 'prospectos'}${vistaArchivo ? (prospectosFiltrados.length === 1 ? ' archivado' : ' archivados') : ''}`}
+          </span>
+          <button
+            type="button"
+            onClick={limpiarFiltros}
+            disabled={!hayFiltros}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-blue-600"
+          >
+            <X className="w-3.5 h-3.5" aria-hidden="true" />
+            Limpiar filtros
+          </button>
+        </div>
       </div>
 
       <div className="flex gap-2 flex-wrap">
@@ -506,7 +587,7 @@ export default function Prospectos() {
       </div>
       {vistaArchivo ? <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
         <h2 className="font-bold text-sm">Prospectos archivados</h2>
-        {cargando ? <Loader2 className="animate-spin"/> : !prospectosFiltrados.length ? <p className="text-sm text-slate-500">No hay prospectos archivados.</p> : prospectosFiltrados.map(p=><button key={p.id} type="button" onClick={()=>setProspectoSeleccionado(p)} className="w-full text-left border border-slate-200 rounded-xl p-4 hover:border-blue-500"><p className="font-semibold">{p.nombre_cliente}</p><p className="text-xs text-slate-600">{p.agente?.nombre_completo} · {etapas.find(e=>e.id===p.etapa)?.nombre || p.etapa}</p><p className="text-sm mt-2 break-words">{p.motivo_archivo}</p><p className="text-xs text-slate-500">{p.archivado_en && new Date(p.archivado_en).toLocaleString('es-CO')} · Ver detalle</p></button>)}
+        {cargando ? <Loader2 className="animate-spin"/> : !prospectosFiltrados.length ? <p className="text-sm text-slate-500">{hayFiltros ? 'No hay prospectos archivados que coincidan con los filtros.' : 'No hay prospectos archivados.'}</p> : prospectosFiltrados.map(p=><button key={p.id} type="button" onClick={()=>setProspectoSeleccionado(p)} className="w-full text-left border border-slate-200 rounded-xl p-4 hover:border-blue-500"><p className="font-semibold">{p.nombre_cliente}</p><p className="text-xs text-slate-600">{p.agente?.nombre_completo} · {etapas.find(e=>e.id===p.etapa)?.nombre || p.etapa}</p><p className="text-sm mt-2 break-words">{p.motivo_archivo}</p><p className="text-xs text-slate-500">{p.archivado_en && new Date(p.archivado_en).toLocaleString('es-CO')} · Ver detalle</p></button>)}
       </div> : <>
       {/* Tablero Kanban */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
@@ -560,7 +641,7 @@ export default function Prospectos() {
                     <div className="p-3 space-y-3">
                       {tarjetasColumna.length === 0 ? (
                         <div className="py-10 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">
-                          Sin prospectos en esta etapa
+                          {hayFiltros ? 'Sin resultados para los filtros en esta etapa' : 'Sin prospectos en esta etapa'}
                         </div>
                       ) : (
                         tarjetasColumna.map((card) => {
