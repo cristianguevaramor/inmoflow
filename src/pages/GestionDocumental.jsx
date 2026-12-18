@@ -442,13 +442,21 @@ export default function GestionDocumental() {
     }
   };
 
+  // Código real del inmueble, según el catálogo que el usuario tiene permitido consultar.
+  const codigosInmueblePorId = useMemo(
+    () => new Map(inmueblesCatalogo.map(i => [i.id, i.codigo])),
+    [inmueblesCatalogo]
+  );
+
   // Listas filtradas
   const expedientesActivosFiltrados = useMemo(() => {
     return expedientes
       .filter((e) => !e.archivado)
       .filter((e) => {
-        const q = busqueda.toLowerCase();
+        const q = busqueda.trim().toLowerCase();
         const coincideTexto =
+          !q ||
+          String(codigosInmueblePorId.get(e.inmueble_id) ?? '').toLowerCase().includes(q) ||
           e.numero_expediente?.toLowerCase().includes(q) ||
           e.cliente_nombre?.toLowerCase().includes(q) ||
           e.inmueble_ref?.toLowerCase().includes(q) ||
@@ -457,20 +465,22 @@ export default function GestionDocumental() {
         const coincideEstado = filtroEstado === 'TODOS' || e.estado === filtroEstado;
         return coincideTexto && coincideTipo && coincideEstado;
       });
-  }, [expedientes, busqueda, filtroTipo, filtroEstado]);
+  }, [expedientes, busqueda, filtroTipo, filtroEstado, codigosInmueblePorId]);
 
   const expedientesArchivadosFiltrados = useMemo(() => {
     return expedientes
       .filter((e) => e.archivado)
       .filter((e) => {
-        const q = busquedaArchivados.toLowerCase();
+        const q = busquedaArchivados.trim().toLowerCase();
         return (
+          !q ||
+          String(codigosInmueblePorId.get(e.inmueble_id) ?? '').toLowerCase().includes(q) ||
           e.numero_expediente?.toLowerCase().includes(q) ||
           e.cliente_nombre?.toLowerCase().includes(q) ||
           e.inmueble_ref?.toLowerCase().includes(q)
         );
       });
-  }, [expedientes, busquedaArchivados]);
+  }, [expedientes, busquedaArchivados, codigosInmueblePorId]);
 
   const docsExpedienteActual = useMemo(() => {
     if (!expedienteActual?.id) return [];
@@ -1179,7 +1189,7 @@ export default function GestionDocumental() {
                     type="text"
                     value={busquedaArchivados}
                     onChange={(e) => setBusquedaArchivados(e.target.value)}
-                    placeholder="Buscar por cliente, inmueble o número..."
+                    placeholder="Buscar por cliente, código de inmueble o expediente..."
                     className="w-full pl-10 pr-4 py-2 border border-slate-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-600"
                   />
                 </div>
@@ -1200,6 +1210,7 @@ export default function GestionDocumental() {
                     <tr className="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-600 uppercase">
                       <th className="py-3 px-4">N° Expediente</th>
                       <th className="py-3 px-4">Cliente</th>
+                      <th className="py-3 px-4">Código del inmueble</th>
                       <th className="py-3 px-4">Tipo</th>
                       <th className="py-3 px-4">Fecha de Archivo</th>
                       <th className="py-3 px-4 text-right">Acciones</th>
@@ -1208,7 +1219,7 @@ export default function GestionDocumental() {
                   <tbody className="divide-y divide-slate-200">
                     {expedientesArchivadosFiltrados.length === 0 ? (
                       <tr>
-                        <td colSpan={5} className="py-8 text-center text-slate-500 text-xs">
+                        <td colSpan={6} className="py-8 text-center text-slate-500 text-xs">
                           No hay expedientes archivados.
                         </td>
                       </tr>
@@ -1219,6 +1230,9 @@ export default function GestionDocumental() {
                             {exp.numero_expediente}
                           </td>
                           <td className="py-3 px-4 text-slate-700">{exp.cliente_nombre}</td>
+                          <td className="py-3 px-4 text-slate-700 font-medium text-xs whitespace-nowrap">
+                            {codigosInmueblePorId.get(exp.inmueble_id) ?? '—'}
+                          </td>
                           <td className="py-3 px-4 text-slate-600">{exp.tipo}</td>
                           <td className="py-3 px-4 text-xs text-slate-600">
                             {exp.fecha_archivo
@@ -1297,7 +1311,7 @@ export default function GestionDocumental() {
                     type="text"
                     value={busqueda}
                     onChange={(e) => setBusqueda(e.target.value)}
-                    placeholder="Buscar..."
+                    placeholder="Cliente, código o expediente..."
                     className="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-lg text-xs outline-none focus:ring-2 focus:ring-blue-600"
                   />
                 </div>
@@ -1310,6 +1324,7 @@ export default function GestionDocumental() {
                       <th className="py-3 px-4">N° expediente</th>
                       <th className="py-3 px-4">Tipo</th>
                       <th className="py-3 px-4">Cliente</th>
+                      <th className="py-3 px-4">Código del inmueble</th>
                       <th className="py-3 px-4">Inmueble</th>
                       <th className="py-3 px-4">Estado</th>
                       <th className="py-3 px-4">Fecha</th>
@@ -1319,7 +1334,7 @@ export default function GestionDocumental() {
                   <tbody className="divide-y divide-slate-200">
                     {expedientesActivosFiltrados.length === 0 ? (
                       <tr>
-                        <td colSpan={7} className="py-10 text-center text-slate-500 text-xs">
+                        <td colSpan={8} className="py-10 text-center text-slate-500 text-xs">
                           No hay expedientes registrados. Haz clic en &quot;Creación de expedientes&quot; para registrar el primero.
                         </td>
                       </tr>
@@ -1338,6 +1353,9 @@ export default function GestionDocumental() {
                           <td className="py-3 px-4 text-slate-700 text-xs">{exp.tipo}</td>
                           <td className="py-3 px-4 text-slate-800 font-medium">
                             {exp.cliente_nombre}
+                          </td>
+                          <td className="py-3 px-4 text-slate-700 font-medium text-xs whitespace-nowrap">
+                            {codigosInmueblePorId.get(exp.inmueble_id) ?? '—'}
                           </td>
                           <td className="py-3 px-4 text-slate-600 text-xs">
                             {exp.inmueble_ref || '—'}
