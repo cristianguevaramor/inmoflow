@@ -7,6 +7,44 @@ const panel='rounded-2xl border border-slate-200 bg-white p-5 space-y-5';
 const colores=['#2563EB','#7C3AED','#047857','#BE185D','#B45309','#0F766E'];
 const modulos=[['dashboard','Dashboard BI'],['inmuebles','Inmuebles'],['prospectos','Prospectos Kanban'],['contratos','Gestión Documental'],['finanzas','Gestión Financiera'],['configuracion-portal','Portal Web Público','configurar_portal_web'],['usuarios-roles','Usuarios y Roles','gestionar_usuarios_roles'],['configuracion','Configuración']];
 const identidad=a=>({nombre_administrativo:a?.nombre_administrativo||a?.nombre||'',logo_administrativo_url:a?.logo_administrativo_url||'',correo_administrativo:a?.correo_administrativo||'',telefono_administrativo:a?.telefono_administrativo||''});
+
+// Reduce the public logo before upload without stretching it or adding a background.
+const LOGO_EXT={'image/png':'png','image/jpeg':'jpg','image/webp':'webp'};
+async function optimizarLogo(archivo){
+ if(!LOGO_EXT[archivo.type]||archivo.size>5*1024*1024)throw new Error('Selecciona una imagen PNG, JPG o WebP de máximo 5 MB.');
+ const url=URL.createObjectURL(archivo);
+ try{
+  const imagen=new Image();
+  await new Promise((resolve,reject)=>{
+   imagen.onload=resolve;
+   imagen.onerror=()=>reject(new Error('No fue posible leer la imagen seleccionada.'));
+   imagen.src=url;
+  });
+  const ancho=imagen.naturalWidth,alto=imagen.naturalHeight;
+  if(!ancho||!alto)throw new Error('La imagen seleccionada no tiene dimensiones válidas.');
+  const escala=Math.min(1,256/Math.max(ancho,alto));
+  // Already optimized: preserve the original encoding and quality.
+  if(escala===1&&archivo.size<=50*1024)return archivo;
+  const canvas=document.createElement('canvas');
+  canvas.width=Math.max(1,Math.round(ancho*escala));
+  canvas.height=Math.max(1,Math.round(alto*escala));
+  const ctx=canvas.getContext('2d');
+  if(!ctx)return archivo;
+  ctx.imageSmoothingEnabled=true;
+  ctx.imageSmoothingQuality='high';
+  ctx.drawImage(imagen,0,0,canvas.width,canvas.height);
+  const convertir=calidad=>new Promise(resolve=>canvas.toBlob(resolve,'image/webp',calidad));
+  let blob=await convertir(0.9);
+  if(blob&&blob.type==='image/webp'&&blob.size>50*1024){
+   const menor=await convertir(0.8);
+   if(menor&&menor.size<blob.size)blob=menor;
+  }
+  if(!blob||!LOGO_EXT[blob.type])return archivo;
+  if(escala===1&&blob.size>=archivo.size)return archivo;
+  return blob;
+ }finally{URL.revokeObjectURL(url);}
+}
+
 export default function Configuracion(){
  const {agencia,perfil,tienePermiso,preferencias,guardarPreferencias,errorPreferencias,recargarPerfil}=useAuth();
  const admin=tienePermiso('configurar_agencia');
@@ -23,7 +61,7 @@ export default function Configuracion(){
  if(!admin)throw new Error('No tienes permiso para configurar la agencia.');
  const payload={...form,nombre_administrativo:form.nombre_administrativo.trim()};
  if(!payload.nombre_administrativo)throw new Error('El nombre administrativo es obligatorio.');
- if(archivo){const ext={'image/png':'png','image/jpeg':'jpg','image/webp':'webp'}[archivo.type];if(!ext||archivo.size>5*1024*1024)throw new Error('Selecciona una imagen PNG, JPG o WebP de máximo 5 MB.');const ruta=`${agencia.id}/logos-administrativos/${crypto.randomUUID()}.${ext}`;const {error}=await supabase.storage.from('inmuebles-media').upload(ruta,archivo,{upsert:false,contentType:archivo.type});if(error)throw error;payload.logo_administrativo_url=supabase.storage.from('inmuebles-media').getPublicUrl(ruta).data.publicUrl;}
+ if(archivo){const optimizado=await optimizarLogo(archivo);const ext=LOGO_EXT[optimizado.type];const ruta=`${agencia.id}/logos-administrativos/${crypto.randomUUID()}.${ext}`;const {error}=await supabase.storage.from('inmuebles-media').upload(ruta,optimizado,{upsert:false,contentType:optimizado.type,cacheControl:'31536000'});if(error)throw error;payload.logo_administrativo_url=supabase.storage.from('inmuebles-media').getPublicUrl(ruta).data.publicUrl;}
  const {error}=await supabase.from('agencias').update(payload).eq('id',agencia.id).select('id').single();if(error)throw error;setForm(payload);setArchivo(null);await recargarPerfil();
  }else{const permitido=modulos.some(([id,,perm])=>id===pref.modulo_inicio&&(!perm||tienePermiso(perm)));await guardarPreferencias({...pref,modulo_inicio:permitido?pref.modulo_inicio:'dashboard'});}
  setMensaje({ok:true,texto:'Cambios guardados correctamente.'});
